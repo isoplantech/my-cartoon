@@ -147,39 +147,11 @@
       setTimeout(scheduleMusic, 2000);
     }
 
-    function sndCatch() {
-      if (!audioCtx) return;
-      const t = audioCtx.currentTime;
-      note(880, t, 0.12, 'sine', 0.15);
-      note(1320, t + 0.06, 0.15, 'sine', 0.12);
-    }
-
-    function sndCombo() {
-      if (!audioCtx) return;
-      const t = audioCtx.currentTime;
-      [660, 880, 1100].forEach((f, i) => note(f, t + i * 0.06, 0.2, 'triangle', 0.12));
-    }
-
-    function sndBonus() {
-      if (!audioCtx) return;
-      const t = audioCtx.currentTime;
-      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) =>
-        note(f, t + i * 0.07, 0.3, 'sine', 0.14));
-    }
-
-    function sndLife() {
-      if (!audioCtx) return;
-      const t = audioCtx.currentTime;
-      [523.25, 783.99, 1046.5, 1318.5].forEach((f, i) =>
-        note(f, t + i * 0.09, 0.35, 'sine', 0.16));
-    }
-
-    function sndShoot() {
-      if (!audioCtx) return;
-      const t = audioCtx.currentTime;
-      note(1400, t, 0.06, 'square', 0.045);
-    }
-
+    function sndCatch() { if (!audioCtx) return; const t = audioCtx.currentTime; note(880, t, 0.12, 'sine', 0.15); note(1320, t + 0.06, 0.15, 'sine', 0.12); }
+    function sndCombo() { if (!audioCtx) return; const t = audioCtx.currentTime; [660, 880, 1100].forEach((f, i) => note(f, t + i * 0.06, 0.2, 'triangle', 0.12)); }
+    function sndBonus() { if (!audioCtx) return; const t = audioCtx.currentTime; [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => note(f, t + i * 0.07, 0.3, 'sine', 0.14)); }
+    function sndLife() { if (!audioCtx) return; const t = audioCtx.currentTime; [523.25, 783.99, 1046.5, 1318.5].forEach((f, i) => note(f, t + i * 0.09, 0.35, 'sine', 0.16)); }
+    function sndShoot() { if (!audioCtx) return; const t = audioCtx.currentTime; note(1400, t, 0.06, 'square', 0.045); }
     function sndExplode() {
       if (!audioCtx) return;
       const t = audioCtx.currentTime;
@@ -194,7 +166,6 @@
       osc.start(t);
       osc.stop(t + 0.18);
     }
-
     function sndHit() {
       if (!audioCtx) return;
       const t = audioCtx.currentTime;
@@ -209,13 +180,7 @@
       osc.start(t);
       osc.stop(t + 0.35);
     }
-
-    function sndGameOver() {
-      if (!audioCtx) return;
-      const t = audioCtx.currentTime;
-      [392, 329.63, 261.63, 196].forEach((f, i) =>
-        note(f, t + i * 0.22, 0.4, 'triangle', 0.15));
-    }
+    function sndGameOver() { if (!audioCtx) return; const t = audioCtx.currentTime; [392, 329.63, 261.63, 196].forEach((f, i) => note(f, t + i * 0.22, 0.4, 'triangle', 0.15)); }
 
     // ==================== ФОН ====================
     const bgStars = [];
@@ -262,7 +227,6 @@
       invuln: 0
     };
 
-    // Активные улучшения
     const effects = { magnet: 0, turbo: 0 };
     const MAGNET_TIME = 600;
     const TURBO_TIME = 480;
@@ -284,6 +248,106 @@
 
     const bestKey = 'stargame_best';
     let best = parseInt(localStorage.getItem(bestKey) || '0', 10);
+
+    // ==================== ЛОКАЦИИ И КОРАБЛЬ ====================
+    const STAGES = [
+      {
+        threshold: 0,
+        name: 'Ночной космос',
+        bgTop: '#05070c',
+        bgMid: '#0a1320',
+        bgBot: '#10243a',
+        nebula: 'rgba(60, 110, 190, 0.10)',
+        hull: '#00e5ff',
+        wing: '#0e6a80',
+        cockpit: '#bff7ff',
+        flame: '#00e5ff',
+        body: [
+          [0, -34], [16, 6], [10, 26], [0, 18], [-10, 26], [-16, 6]
+        ]
+      },
+      {
+        threshold: 200,
+        name: 'Туманность',
+        bgTop: '#0a0514',
+        bgMid: '#1b0f2e',
+        bgBot: '#2a1440',
+        nebula: 'rgba(168, 85, 247, 0.14)',
+        hull: '#c084fc',
+        wing: '#5b2d86',
+        cockpit: '#f0d8ff',
+        flame: '#a855f7',
+        body: [
+          [0, -38], [22, 2], [14, 26], [0, 16], [-14, 26], [-22, 2]
+        ]
+      },
+      {
+        threshold: 500,
+        name: 'Закатная орбита',
+        bgTop: '#1a0a05',
+        bgMid: '#3a160c',
+        bgBot: '#5a2a12',
+        nebula: 'rgba(255, 140, 26, 0.16)',
+        hull: '#ff9d3c',
+        wing: '#8a3d12',
+        cockpit: '#fff0cc',
+        flame: '#ff6b1a',
+        body: [
+          [0, -40], [26, 8], [18, 28], [0, 16], [-18, 28], [-26, 8]
+        ]
+      },
+      {
+        threshold: 1000,
+        name: 'Гиперпоток',
+        bgTop: '#0a1a1f',
+        bgMid: '#123a45',
+        bgBot: '#1e5a6a',
+        nebula: 'rgba(200, 255, 255, 0.18)',
+        hull: '#ffffff',
+        wing: '#6ad4e0',
+        cockpit: '#bff7ff',
+        flame: '#80ffff',
+        body: [
+          [0, -44], [30, 10], [20, 30], [0, 16], [-20, 30], [-30, 10]
+        ]
+      }
+    ];
+
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function hexToRgb(hex) {
+      const h = hex.replace('#', '');
+      return {
+        r: parseInt(h.slice(0, 2), 16),
+        g: parseInt(h.slice(2, 4), 16),
+        b: parseInt(h.slice(4, 6), 16)
+      };
+    }
+    function rgbStr(c, a) {
+      return a === undefined ? `rgb(${c.r|0}, ${c.g|0}, ${c.b|0})` : `rgba(${c.r|0}, ${c.g|0}, ${c.b|0}, ${a})`;
+    }
+    function mixHex(h1, h2, t) {
+      const c1 = hexToRgb(h1), c2 = hexToRgb(h2);
+      return {
+        r: lerp(c1.r, c2.r, t),
+        g: lerp(c1.g, c2.g, t),
+        b: lerp(c1.b, c2.b, t)
+      };
+    }
+
+    function getStageState() {
+      let a = STAGES[0], b = STAGES[0], t = 0;
+      for (let i = 0; i < STAGES.length; i++) {
+        if (score >= STAGES[i].threshold) {
+          a = STAGES[i];
+          b = STAGES[Math.min(i + 1, STAGES.length - 1)];
+          const span = b.threshold - a.threshold;
+          t = span > 0 ? Math.min(1, (score - a.threshold) / span) : 0;
+          if (t > 0 && span <= 0) t = 0;
+        }
+      }
+      // Плавное приближение к следующей локации за 100 очков до порога
+      return { a, b, t: Math.min(1, t) };
+    }
 
     // Управление
     const keys = {};
@@ -309,9 +373,7 @@
     canvas.addEventListener('mousemove', e => { if (e.buttons) targetX = e.clientX; });
     canvas.addEventListener('mouseup', () => { targetX = null; });
 
-    function hideHint() {
-      hintEl.style.opacity = '0';
-    }
+    function hideHint() { hintEl.style.opacity = '0'; }
 
     function spawnStar() {
       const size = 18 + Math.random() * 8;
@@ -319,8 +381,7 @@
       stars.push({
         x: Math.random() * (W - size),
         y: -size,
-        w: size,
-        h: size,
+        w: size, h: size,
         speed: (3 + Math.random() * 4) * diff,
         rot: Math.random() * Math.PI,
         rotSpeed: (Math.random() - 0.5) * 0.08
@@ -333,8 +394,7 @@
       spikes.push({
         x: Math.random() * (W - size),
         y: -size,
-        w: size,
-        h: size,
+        w: size, h: size,
         speed: (4 + Math.random() * 3) * diff,
         rot: Math.random() * Math.PI,
         rotSpeed: (Math.random() - 0.5) * 0.05
@@ -361,8 +421,7 @@
       bonuses.push({
         x: Math.random() * (W - size),
         y: -size,
-        w: size,
-        h: size,
+        w: size, h: size,
         speed: 3.5,
         rot: 0,
         rotSpeed: 0.04,
@@ -399,16 +458,22 @@
     }
 
     function drawBackground() {
+      const { a, b, t } = getStageState();
+      const bgTop = mixHex(a.bgTop, b.bgTop, t);
+      const bgMid = mixHex(a.bgMid, b.bgMid, t);
+      const bgBot = mixHex(a.bgBot, b.bgBot, t);
+
       const grad = ctx.createLinearGradient(0, 0, 0, H);
-      grad.addColorStop(0, '#05070c');
-      grad.addColorStop(0.55, '#0a1320');
-      grad.addColorStop(1, '#10243a');
+      grad.addColorStop(0, rgbStr(bgTop));
+      grad.addColorStop(0.55, rgbStr(bgMid));
+      grad.addColorStop(1, rgbStr(bgBot));
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, W, H);
 
+      const nebStr = a.nebula;
       const neb = ctx.createRadialGradient(W * 0.75, H * 0.3, 10, W * 0.75, H * 0.3, W * 0.6);
-      neb.addColorStop(0, 'rgba(60, 110, 190, 0.10)');
-      neb.addColorStop(1, 'rgba(60, 110, 190, 0)');
+      neb.addColorStop(0, nebStr);
+      neb.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = neb;
       ctx.fillRect(0, 0, W, H);
 
@@ -423,6 +488,12 @@
     }
 
     function drawPlayer() {
+      const { a, b, t } = getStageState();
+      const hull = mixHex(a.hull, b.hull, t);
+      const wing = mixHex(a.wing, b.wing, t);
+      const cockpit = mixHex(a.cockpit, b.cockpit, t);
+      const flameColor = mixHex(a.flame, b.flame, t);
+
       const cx = player.x + player.w / 2;
       const bob = Math.sin(player.bob) * 2;
       player.bob += 0.09;
@@ -434,14 +505,12 @@
         const flameX = cx + (Math.random() - 0.5) * 8 * flameBoost;
         const flameY = player.y + player.h + bob;
         particles.push({
-          x: flameX,
-          y: flameY,
+          x: flameX, y: flameY,
           vx: (Math.random() - 0.5) * 0.8,
           vy: (2 + Math.random() * 2) * flameBoost,
-          life: 0.7,
-          decay: 0.04,
+          life: 0.7, decay: 0.04,
           r: (2 + Math.random() * 2.5) * flameBoost,
-          color: effects.turbo > 0 ? '#ff8c1a' : (Math.random() > 0.5 ? '#00e5ff' : '#6c8cff'),
+          color: effects.turbo > 0 ? '#ff8c1a' : rgbStr(flameColor),
           kind: 'flame'
         });
       }
@@ -460,15 +529,16 @@
       }
 
       const glow = ctx.createRadialGradient(0, 0, 6, 0, 0, 52);
-      glow.addColorStop(0, blink ? 'rgba(255,255,255,0.35)' : 'rgba(0, 229, 255, 0.28)');
-      glow.addColorStop(1, 'rgba(0, 229, 255, 0)');
+      glow.addColorStop(0, blink ? 'rgba(255,255,255,0.35)' : rgbStr(hull, 0.28));
+      glow.addColorStop(1, rgbStr(hull, 0));
       ctx.fillStyle = glow;
       ctx.beginPath();
       ctx.arc(0, 0, 52, 0, Math.PI * 2);
       ctx.fill();
 
       if (!blink) {
-        ctx.fillStyle = '#0e6a80';
+        // Крылья
+        ctx.fillStyle = rgbStr(wing);
         ctx.beginPath();
         ctx.moveTo(0, -6);
         ctx.lineTo(-26, 16);
@@ -482,40 +552,37 @@
         ctx.closePath();
         ctx.fill();
 
-        ctx.fillStyle = '#00e5ff';
-        ctx.shadowColor = '#00e5ff';
+        // Корпус
+        const pts = a.body.map((p, i) => {
+          const q = b.body[i] || p;
+          return [lerp(p[0], q[0], t), lerp(p[1], q[1], t)];
+        });
+        ctx.fillStyle = rgbStr(hull);
+        ctx.shadowColor = rgbStr(hull);
         ctx.shadowBlur = 18;
         ctx.beginPath();
-        ctx.moveTo(0, -34);
-        ctx.lineTo(16, 6);
-        ctx.lineTo(10, 26);
-        ctx.lineTo(0, 18);
-        ctx.lineTo(-10, 26);
-        ctx.lineTo(-16, 6);
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
         ctx.closePath();
         ctx.fill();
         ctx.shadowBlur = 0;
 
+        // Кабина
         ctx.fillStyle = '#05131a';
         ctx.beginPath();
         ctx.ellipse(0, -8, 7, 11, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#bff7ff';
+        ctx.fillStyle = rgbStr(cockpit);
         ctx.beginPath();
         ctx.ellipse(-1.5, -10, 3, 6, 0, 0, Math.PI * 2);
         ctx.fill();
 
+        // Сопло
         const flameLen = (16 + Math.sin(frameCount * 0.4) * 6) * flameBoost;
         const flame = ctx.createLinearGradient(0, 18, 0, 18 + flameLen);
-        if (effects.turbo > 0) {
-          flame.addColorStop(0, '#ffffff');
-          flame.addColorStop(0.4, '#ff8c1a');
-          flame.addColorStop(1, 'rgba(255, 140, 26, 0)');
-        } else {
-          flame.addColorStop(0, '#ffffff');
-          flame.addColorStop(0.4, '#00e5ff');
-          flame.addColorStop(1, 'rgba(0, 229, 255, 0)');
-        }
+        flame.addColorStop(0, '#ffffff');
+        flame.addColorStop(0.4, rgbStr(flameColor));
+        flame.addColorStop(1, rgbStr(flameColor, 0));
         ctx.fillStyle = flame;
         ctx.beginPath();
         ctx.moveTo(-7, 18);
@@ -565,9 +632,7 @@
         a.y + a.h > b.y;
     }
 
-    // Автострельба лазерами вверх
     function updateBullets() {
-      // Скорость стрельбы растёт со счётом
       const fireRate = Math.max(8, 16 - Math.floor(score / 300));
       if (frameCount % fireRate === 0 && !gameOver) {
         bullets.push({
@@ -579,13 +644,10 @@
         });
         sndShoot();
       }
-
       for (let i = bullets.length - 1; i >= 0; i--) {
         const b = bullets[i];
         b.y -= b.speed;
-        if (b.y < -20) {
-          bullets.splice(i, 1);
-        }
+        if (b.y < -20) bullets.splice(i, 1);
       }
     }
 
@@ -625,8 +687,7 @@
           const bonus = combo >= 5 ? 20 : combo >= 3 ? 15 : 10;
           score += bonus;
           scoreEl.innerText = 'Счёт: ' + score;
-          if (combo === 5 || combo === 10) sndCombo();
-          else sndCatch();
+          if (combo === 5 || combo === 10) sndCombo(); else sndCatch();
           burst(s.x + s.w / 2, s.y + s.h / 2, '#ffd700', 10, 3);
           stars.splice(i, 1);
 
@@ -652,10 +713,10 @@
           shake = 8;
           burst(b.x + b.w / 2, b.y + b.h / 2, st.glow, 22, 4);
           for (let j = 0; j < 24; j++) {
-            const a = (Math.PI * 2 / 24) * j;
+            const a2 = (Math.PI * 2 / 24) * j;
             particles.push({
               x: b.x + b.w / 2, y: b.y + b.h / 2,
-              vx: Math.cos(a) * 5, vy: Math.sin(a) * 5,
+              vx: Math.cos(a2) * 5, vy: Math.sin(a2) * 5,
               life: 1, decay: 0.03, r: 2.2, color: st.glow, kind: 'dot'
             });
           }
@@ -682,7 +743,6 @@
         sp.y += sp.speed;
         sp.rot += sp.rotSpeed;
 
-        // Проверяем попадание лазеров в шип
         let destroyed = false;
         for (let j = bullets.length - 1; j >= 0; j--) {
           const b = bullets[j];
@@ -695,7 +755,6 @@
         }
         if (destroyed) continue;
 
-        // Столкновение с кораблём
         if (checkCollision(player, sp)) {
           if (player.invuln > 0) {
             burst(sp.x + sp.w / 2, sp.y + sp.h / 2, '#ff9a44', 10, 3);
@@ -858,10 +917,7 @@
         p.y += p.vy;
         if (p.kind !== 'flame') p.vy += 0.05;
         p.life -= p.decay;
-        if (p.life <= 0) {
-          particles.splice(i, 1);
-          continue;
-        }
+        if (p.life <= 0) { particles.splice(i, 1); continue; }
         ctx.globalAlpha = p.life;
         ctx.fillStyle = p.color;
         ctx.beginPath();
@@ -880,6 +936,17 @@
         ctx.fillText('серия ×' + combo, W / 2, 48);
         ctx.restore();
       }
+    }
+
+    function drawStageName() {
+      const { a, b, t } = getStageState();
+      const name = t < 0.5 ? a.name : b.name;
+      ctx.save();
+      ctx.font = '600 14px Segoe UI, Arial';
+      ctx.fillStyle = 'rgba(200, 220, 255, 0.55)';
+      ctx.textAlign = 'right';
+      ctx.fillText(name, W - 20, 20);
+      ctx.restore();
     }
 
     function frame() {
@@ -915,6 +982,7 @@
         drawBullets();
         drawCombo();
         drawEffects();
+        drawStageName();
       }
 
       updateAndDrawParticles();
