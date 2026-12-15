@@ -65,26 +65,26 @@
     const spawnRate = 100; // кадры между спавном
     let frameCount = 0;
 
-    // Управление
+    // Управление с клавиатуры
     const keys = {};
     window.addEventListener('keydown', e => keys[e.code] = true);
     window.addEventListener('keyup', e => keys[e.code] = false);
 
-    // Тач-управление (для телефона)
-    let touchX = null;
+    // Тач-управление: держишь палец — герой идёт в его сторону
+    let targetX = null;
+
     canvas.addEventListener('touchstart', e => {
-      touchX = e.touches[0].clientX;
+      targetX = e.touches[0].clientX;
+      e.preventDefault();
     }, { passive: false });
+
     canvas.addEventListener('touchmove', e => {
-      const x = e.touches[0].clientX;
-      if (touchX !== null) {
-        player.dx = (x - touchX) > 0 ? player.speed : -player.speed;
-      }
-      touchX = x;
+      targetX = e.touches[0].clientX;
+      e.preventDefault();
     }, { passive: false });
+
     canvas.addEventListener('touchend', () => {
-      player.dx = 0;
-      touchX = null;
+      targetX = null;
     });
 
     function spawnStar() {
@@ -117,16 +117,26 @@
       ctx.beginPath();
       ctx.arc(player.x + player.w/2, player.y - 15, 12, 0, Math.PI*2);
       ctx.fill();
-      // Глаза (чтобы было веселее)
+      // Глаза
       ctx.fillStyle = '#000';
       ctx.fillRect(player.x + 8, player.y - 22, 6, 4);
       ctx.fillRect(player.x + 26, player.y - 22, 6, 4);
     }
 
     function updatePlayer() {
-      if (keys['ArrowLeft'] || keys['KeyA']) player.dx = -player.speed;
-      else if (keys['ArrowRight'] || keys['KeyD']) player.dx = player.speed;
-      else player.dx = 0;
+      if (targetX !== null) {
+        // Палец на экране: герой бежит в его сторону
+        const cx = player.x + player.w / 2;
+        if (targetX > cx + 10) player.dx = player.speed;
+        else if (targetX < cx - 10) player.dx = -player.speed;
+        else player.dx = 0;
+      } else if (keys['ArrowLeft'] || keys['KeyA']) {
+        player.dx = -player.speed;
+      } else if (keys['ArrowRight'] || keys['KeyD']) {
+        player.dx = player.speed;
+      } else {
+        player.dx = 0;
+      }
 
       player.x += player.dx;
 
@@ -190,7 +200,6 @@
     function drawSpikes() {
       spikes.forEach(sp => {
         ctx.fillStyle = '#ff4444';
-        // простой треугольник-шип
         ctx.beginPath();
         ctx.moveTo(sp.x, sp.y + sp.h);
         ctx.lineTo(sp.x + sp.w/2, sp.y);
