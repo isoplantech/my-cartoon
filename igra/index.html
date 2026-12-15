@@ -167,6 +167,13 @@
         note(f, t + i * 0.07, 0.3, 'sine', 0.14));
     }
 
+    function sndLife() {
+      if (!audioCtx) return;
+      const t = audioCtx.currentTime;
+      [523.25, 783.99, 1046.5, 1318.5].forEach((f, i) =>
+        note(f, t + i * 0.09, 0.35, 'sine', 0.16));
+    }
+
     function sndHit() {
       if (!audioCtx) return;
       const t = audioCtx.currentTime;
@@ -234,6 +241,12 @@
       invuln: 0 // кадры неуязвимости
     };
 
+    // Активные улучшения (счётчик кадров)
+    const effects = { magnet: 0, turbo: 0 };
+    const MAGNET_TIME = 600;   // 10 сек
+    const TURBO_TIME = 480;    // 8 сек
+    const MAGNET_RADIUS = 190;
+
     const stars = [];
     const spikes = [];
     const bonuses = [];
@@ -244,7 +257,7 @@
     let frameCount = 0;
     const spawnRate = 85;
     let spawnSpikeEvery = Math.floor(spawnRate * 1.6);
-    let nextBonusAt = 15; // каждые ~15 пойманных звёзд
+    let nextBonusAt = 15;
     let gameOver = false;
 
     const bestKey = 'stargame_best';
@@ -306,8 +319,24 @@
       });
     }
 
+    // Типы бонусов: щит, магнит, турбо, жизнь
+    function pickBonusType() {
+      const r = Math.random();
+      if (r < 0.40) return 'shield';
+      if (r < 0.70) return 'magnet';
+      if (r < 0.90) return 'turbo';
+      return 'life';
+    }
+
+    const BONUS_STYLE = {
+      shield: { color: '#9df6ff', glow: '#00e5ff', label: 'ЩИТ' },
+      magnet: { color: '#d9a6ff', glow: '#a855f7', label: 'МАГНИТ' },
+      turbo:  { color: '#ffcf8a', glow: '#ff8c1a', label: 'ТУРБО' },
+      life:   { color: '#ff9ecb', glow: '#ff3d8a', label: '+1' }
+    };
+
     function spawnBonus() {
-      const size = 26;
+      const size = 28;
       bonuses.push({
         x: Math.random() * (W - size),
         y: -size,
@@ -315,8 +344,37 @@
         h: size,
         speed: 3.5,
         rot: 0,
-        rotSpeed: 0.04
+        rotSpeed: 0.04,
+        type: pickBonusType()
       });
+    }
+
+    function applyBonus(type) {
+      if (type === 'shield') {
+        player.invuln = 90;
+        score += 50;
+        scoreEl.innerText = 'Счёт: ' + score;
+        sndBonus();
+      } else if (type === 'magnet') {
+        effects.magnet = MAGNET_TIME;
+        score += 50;
+        scoreEl.innerText = 'Счёт: ' + score;
+        sndBonus();
+      } else if (type === 'turbo') {
+        effects.turbo = TURBO_TIME;
+        score += 50;
+        scoreEl.innerText = 'Счёт: ' + score;
+        sndBonus();
+      } else if (type === 'life') {
+        if (lives < 5) {
+          lives++;
+          livesEl.innerText = 'Жизни: ' + lives;
+        } else {
+          score += 100; // жизни уже максимум — даём очки
+          scoreEl.innerText = 'Счёт: ' + score;
+        }
+        sndLife();
+      }
     }
 
     function drawBackground() {
@@ -327,7 +385,6 @@
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, W, H);
 
-      // Туманность
       const neb = ctx.createRadialGradient(W * 0.75, H * 0.3, 10, W * 0.75, H * 0.3, W * 0.6);
       neb.addColorStop(0, 'rgba(60, 110, 190, 0.10)');
       neb.addColorStop(1, 'rgba(60, 110, 190, 0)');
@@ -349,28 +406,39 @@
       const bob = Math.sin(player.bob) * 2;
       player.bob += 0.09;
 
-      // Вспышка при неуязвимости
       const blink = player.invuln > 0 && Math.floor(player.invuln / 4) % 2 === 0;
 
-      // 1) След сопла — частицы
+      // След сопла (турбо — ярче и мощнее)
+      const flameBoost = effects.turbo > 0 ? 2 : 1;
       if (frameCount % 2 === 0) {
-        const flameX = cx + (Math.random() - 0.5) * 8;
+        const flameX = cx + (Math.random() - 0.5) * 8 * flameBoost;
         const flameY = player.y + player.h + bob;
         particles.push({
           x: flameX,
           y: flameY,
           vx: (Math.random() - 0.5) * 0.8,
-          vy: 2 + Math.random() * 2,
+          vy: (2 + Math.random() * 2) * flameBoost,
           life: 0.7,
           decay: 0.04,
-          r: 2 + Math.random() * 2.5,
-          color: Math.random() > 0.5 ? '#00e5ff' : '#6c8cff',
+          r: (2 + Math.random() * 2.5) * flameBoost,
+          color: effects.turbo > 0 ? '#ff8c1a' : (Math.random() > 0.5 ? '#00e5ff' : '#6c8cff'),
           kind: 'flame'
         });
       }
 
       ctx.save();
       ctx.translate(cx, player.y + player.h / 2 + bob);
+
+      // Поле магнита
+      if (effects.magnet > 0) {
+        ctx.strokeStyle = `rgba(168, 85, 247, ${0.15 + 0.12 * Math.sin(frameCount * 0.12)})`;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 10]);
+        ctx.beginPath();
+        ctx.arc(0, 0, MAGNET_RADIUS, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
 
       // Свечение вокруг
       const glow = ctx.createRadialGradient(0, 0, 6, 0, 0, 52);
@@ -382,7 +450,7 @@
       ctx.fill();
 
       if (!blink) {
-        // 2) Крылья
+        // Крылья
         ctx.fillStyle = '#0e6a80';
         ctx.beginPath();
         ctx.moveTo(0, -6);
@@ -397,22 +465,22 @@
         ctx.closePath();
         ctx.fill();
 
-        // 3) Основной корпус (стрела)
+        // Корпус
         ctx.fillStyle = '#00e5ff';
         ctx.shadowColor = '#00e5ff';
         ctx.shadowBlur = 18;
         ctx.beginPath();
-        ctx.moveTo(0, -34);          // нос
-        ctx.lineTo(16, 6);           // правое плечо
-        ctx.lineTo(10, 26);          // правый хвост
-        ctx.lineTo(0, 18);           // вырез сопла
-        ctx.lineTo(-10, 26);         // левый хвост
-        ctx.lineTo(-16, 6);          // левое плечо
+        ctx.moveTo(0, -34);
+        ctx.lineTo(16, 6);
+        ctx.lineTo(10, 26);
+        ctx.lineTo(0, 18);
+        ctx.lineTo(-10, 26);
+        ctx.lineTo(-16, 6);
         ctx.closePath();
         ctx.fill();
         ctx.shadowBlur = 0;
 
-        // 4) Кабина
+        // Кабина
         ctx.fillStyle = '#05131a';
         ctx.beginPath();
         ctx.ellipse(0, -8, 7, 11, 0, 0, Math.PI * 2);
@@ -422,12 +490,18 @@
         ctx.ellipse(-1.5, -10, 3, 6, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // 5) Сопло
-        const flameLen = 16 + Math.sin(frameCount * 0.4) * 6;
+        // Сопло
+        const flameLen = (16 + Math.sin(frameCount * 0.4) * 6) * flameBoost;
         const flame = ctx.createLinearGradient(0, 18, 0, 18 + flameLen);
-        flame.addColorStop(0, '#ffffff');
-        flame.addColorStop(0.4, '#00e5ff');
-        flame.addColorStop(1, 'rgba(0, 229, 255, 0)');
+        if (effects.turbo > 0) {
+          flame.addColorStop(0, '#ffffff');
+          flame.addColorStop(0.4, '#ff8c1a');
+          flame.addColorStop(1, 'rgba(255, 140, 26, 0)');
+        } else {
+          flame.addColorStop(0, '#ffffff');
+          flame.addColorStop(0.4, '#00e5ff');
+          flame.addColorStop(1, 'rgba(0, 229, 255, 0)');
+        }
         ctx.fillStyle = flame;
         ctx.beginPath();
         ctx.moveTo(-7, 18);
@@ -437,7 +511,7 @@
         ctx.fill();
       }
 
-      // 6) Кольцо-щит при неуязвимости
+      // Кольцо-щит
       if (player.invuln > 0) {
         ctx.strokeStyle = `rgba(0, 229, 255, ${0.3 + 0.3 * Math.sin(frameCount * 0.3)})`;
         ctx.lineWidth = 2;
@@ -450,15 +524,16 @@
     }
 
     function updatePlayer() {
+      const speed = effects.turbo > 0 ? player.speed * 1.6 : player.speed;
       if (targetX !== null) {
         const cx = player.x + player.w / 2;
-        if (targetX > cx + 12) player.dx = player.speed;
-        else if (targetX < cx - 12) player.dx = -player.speed;
+        if (targetX > cx + 12) player.dx = speed;
+        else if (targetX < cx - 12) player.dx = -speed;
         else player.dx = 0;
       } else if (keys['ArrowLeft'] || keys['KeyA']) {
-        player.dx = -player.speed;
+        player.dx = -speed;
       } else if (keys['ArrowRight'] || keys['KeyD']) {
-        player.dx = player.speed;
+        player.dx = speed;
       } else {
         player.dx = 0;
       }
@@ -466,6 +541,8 @@
       if (player.x < 10) player.x = 10;
       if (player.x > W - player.w - 10) player.x = W - player.w - 10;
       if (player.invuln > 0) player.invuln--;
+      if (effects.magnet > 0) effects.magnet--;
+      if (effects.turbo > 0) effects.turbo--;
     }
 
     function checkCollision(a, b) {
@@ -476,8 +553,21 @@
     }
 
     function updateStars() {
+      const pcx = player.x + player.w / 2;
+      const pcy = player.y + player.h / 2;
       for (let i = stars.length - 1; i >= 0; i--) {
         const s = stars[i];
+        // Магнит: звезда тянется к кораблю
+        if (effects.magnet > 0) {
+          const dx = pcx - (s.x + s.w / 2);
+          const dy = pcy - (s.y + s.h / 2);
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < MAGNET_RADIUS && dist > 1) {
+            const pull = 3.2 * (1 - dist / MAGNET_RADIUS);
+            s.x += (dx / dist) * pull * 2;
+            s.y += (dy / dist) * pull;
+          }
+        }
         s.y += s.speed;
         s.rot += s.rotSpeed;
         if (checkCollision(player, s)) {
@@ -490,7 +580,6 @@
           burst(s.x + s.w / 2, s.y + s.h / 2, '#ffd700', 10, 3);
           stars.splice(i, 1);
 
-          // Бонус каждые N звёзд
           if (score >= nextBonusAt * 10) {
             spawnBonus();
             nextBonusAt += 15;
@@ -508,19 +597,16 @@
         b.y += b.speed;
         b.rot += b.rotSpeed;
         if (checkCollision(player, b)) {
-          score += 50;
-          scoreEl.innerText = 'Счёт: ' + score;
-          sndBonus();
-          player.invuln = 90; // 1.5 сек защиты
+          applyBonus(b.type);
+          const st = BONUS_STYLE[b.type];
           shake = 8;
-          burst(b.x + b.w / 2, b.y + b.h / 2, '#00e5ff', 22, 4);
-          // Щит-импульс
+          burst(b.x + b.w / 2, b.y + b.h / 2, st.glow, 22, 4);
           for (let j = 0; j < 24; j++) {
             const a = (Math.PI * 2 / 24) * j;
             particles.push({
               x: b.x + b.w / 2, y: b.y + b.h / 2,
               vx: Math.cos(a) * 5, vy: Math.sin(a) * 5,
-              life: 1, decay: 0.03, r: 2.2, color: '#00e5ff', kind: 'dot'
+              life: 1, decay: 0.03, r: 2.2, color: st.glow, kind: 'dot'
             });
           }
           bonuses.splice(i, 1);
@@ -537,7 +623,6 @@
         sp.rot += sp.rotSpeed;
         if (checkCollision(player, sp)) {
           if (player.invuln > 0) {
-            // Если есть щит — просто сбиваем шип
             burst(sp.x + sp.w / 2, sp.y + sp.h / 2, '#ff9a44', 10, 3);
             spikes.splice(i, 1);
             continue;
@@ -582,6 +667,8 @@
       particles.length = 0;
       player.invuln = 0;
       player.x = W / 2 - player.w / 2;
+      effects.magnet = 0;
+      effects.turbo = 0;
       gameOver = false;
       scoreEl.innerText = 'Счёт: 0';
       livesEl.innerText = 'Жизни: 3';
@@ -636,12 +723,13 @@
 
     function drawBonuses() {
       bonuses.forEach(b => {
+        const st = BONUS_STYLE[b.type];
         ctx.save();
         ctx.translate(b.x + b.w / 2, b.y + b.h / 2);
         ctx.rotate(b.rot);
-        ctx.shadowColor = '#00e5ff';
+        ctx.shadowColor = st.glow;
         ctx.shadowBlur = 22;
-        ctx.fillStyle = '#9df6ff';
+        ctx.fillStyle = st.color;
         ctx.beginPath();
         ctx.moveTo(0, -b.h / 2);
         ctx.lineTo(b.w / 2, 0);
@@ -653,6 +741,40 @@
         ctx.lineWidth = 1.5;
         ctx.stroke();
         ctx.restore();
+      });
+    }
+
+    // Индикаторы активных улучшений (правый верхний угол)
+    function drawEffects() {
+      let y = 24;
+      const items = [
+        { time: effects.magnet, total: MAGNET_TIME, st: BONUS_STYLE.magnet },
+        { time: effects.turbo, total: TURBO_TIME, st: BONUS_STYLE.turbo }
+      ];
+      items.forEach(it => {
+        if (it.time <= 0) return;
+        ctx.save();
+        ctx.globalAlpha = it.time < 120 && Math.floor(it.time / 8) % 2 === 0 ? 0.35 : 1;
+        const x = W - 40;
+        // Кристаллик
+        ctx.shadowColor = it.st.glow;
+        ctx.shadowBlur = 14;
+        ctx.fillStyle = it.st.color;
+        ctx.beginPath();
+        ctx.moveTo(x, y - 10);
+        ctx.lineTo(x + 9, y);
+        ctx.lineTo(x, y + 10);
+        ctx.lineTo(x - 9, y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        // Таймер в секундах
+        ctx.fillStyle = '#cfe3ff';
+        ctx.font = '11px Segoe UI, Arial';
+        ctx.textAlign = 'right';
+        ctx.fillText(Math.ceil(it.time / 60) + 'с', x - 16, y + 4);
+        ctx.restore();
+        y += 30;
       });
     }
 
@@ -717,6 +839,7 @@
         drawBonuses();
         drawSpikes();
         drawCombo();
+        drawEffects();
       }
 
       updateAndDrawParticles();
