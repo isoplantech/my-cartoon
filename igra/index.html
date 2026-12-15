@@ -174,6 +174,27 @@
         note(f, t + i * 0.09, 0.35, 'sine', 0.16));
     }
 
+    function sndShoot() {
+      if (!audioCtx) return;
+      const t = audioCtx.currentTime;
+      note(1400, t, 0.06, 'square', 0.045);
+    }
+
+    function sndExplode() {
+      if (!audioCtx) return;
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(320, t);
+      osc.frequency.exponentialRampToValueAtTime(70, t + 0.18);
+      gain.gain.setValueAtTime(0.12, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(t);
+      osc.stop(t + 0.18);
+    }
+
     function sndHit() {
       if (!audioCtx) return;
       const t = audioCtx.currentTime;
@@ -238,18 +259,19 @@
       speed: 9.5,
       dx: 0,
       bob: 0,
-      invuln: 0 // кадры неуязвимости
+      invuln: 0
     };
 
-    // Активные улучшения (счётчик кадров)
+    // Активные улучшения
     const effects = { magnet: 0, turbo: 0 };
-    const MAGNET_TIME = 600;   // 10 сек
-    const TURBO_TIME = 480;    // 8 сек
+    const MAGNET_TIME = 600;
+    const TURBO_TIME = 480;
     const MAGNET_RADIUS = 190;
 
     const stars = [];
     const spikes = [];
     const bonuses = [];
+    const bullets = [];
 
     let score = 0;
     let lives = 3;
@@ -319,7 +341,6 @@
       });
     }
 
-    // Типы бонусов: щит, магнит, турбо, жизнь
     function pickBonusType() {
       const r = Math.random();
       if (r < 0.40) return 'shield';
@@ -370,7 +391,7 @@
           lives++;
           livesEl.innerText = 'Жизни: ' + lives;
         } else {
-          score += 100; // жизни уже максимум — даём очки
+          score += 100;
           scoreEl.innerText = 'Счёт: ' + score;
         }
         sndLife();
@@ -408,7 +429,6 @@
 
       const blink = player.invuln > 0 && Math.floor(player.invuln / 4) % 2 === 0;
 
-      // След сопла (турбо — ярче и мощнее)
       const flameBoost = effects.turbo > 0 ? 2 : 1;
       if (frameCount % 2 === 0) {
         const flameX = cx + (Math.random() - 0.5) * 8 * flameBoost;
@@ -429,7 +449,6 @@
       ctx.save();
       ctx.translate(cx, player.y + player.h / 2 + bob);
 
-      // Поле магнита
       if (effects.magnet > 0) {
         ctx.strokeStyle = `rgba(168, 85, 247, ${0.15 + 0.12 * Math.sin(frameCount * 0.12)})`;
         ctx.lineWidth = 2;
@@ -440,7 +459,6 @@
         ctx.setLineDash([]);
       }
 
-      // Свечение вокруг
       const glow = ctx.createRadialGradient(0, 0, 6, 0, 0, 52);
       glow.addColorStop(0, blink ? 'rgba(255,255,255,0.35)' : 'rgba(0, 229, 255, 0.28)');
       glow.addColorStop(1, 'rgba(0, 229, 255, 0)');
@@ -450,7 +468,6 @@
       ctx.fill();
 
       if (!blink) {
-        // Крылья
         ctx.fillStyle = '#0e6a80';
         ctx.beginPath();
         ctx.moveTo(0, -6);
@@ -465,7 +482,6 @@
         ctx.closePath();
         ctx.fill();
 
-        // Корпус
         ctx.fillStyle = '#00e5ff';
         ctx.shadowColor = '#00e5ff';
         ctx.shadowBlur = 18;
@@ -480,7 +496,6 @@
         ctx.fill();
         ctx.shadowBlur = 0;
 
-        // Кабина
         ctx.fillStyle = '#05131a';
         ctx.beginPath();
         ctx.ellipse(0, -8, 7, 11, 0, 0, Math.PI * 2);
@@ -490,7 +505,6 @@
         ctx.ellipse(-1.5, -10, 3, 6, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Сопло
         const flameLen = (16 + Math.sin(frameCount * 0.4) * 6) * flameBoost;
         const flame = ctx.createLinearGradient(0, 18, 0, 18 + flameLen);
         if (effects.turbo > 0) {
@@ -511,7 +525,6 @@
         ctx.fill();
       }
 
-      // Кольцо-щит
       if (player.invuln > 0) {
         ctx.strokeStyle = `rgba(0, 229, 255, ${0.3 + 0.3 * Math.sin(frameCount * 0.3)})`;
         ctx.lineWidth = 2;
@@ -552,12 +565,49 @@
         a.y + a.h > b.y;
     }
 
+    // Автострельба лазерами вверх
+    function updateBullets() {
+      // Скорость стрельбы растёт со счётом
+      const fireRate = Math.max(8, 16 - Math.floor(score / 300));
+      if (frameCount % fireRate === 0 && !gameOver) {
+        bullets.push({
+          x: player.x + player.w / 2 - 2,
+          y: player.y + 8,
+          w: 4,
+          h: 16,
+          speed: 13
+        });
+        sndShoot();
+      }
+
+      for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i];
+        b.y -= b.speed;
+        if (b.y < -20) {
+          bullets.splice(i, 1);
+        }
+      }
+    }
+
+    function drawBullets() {
+      bullets.forEach(b => {
+        ctx.save();
+        ctx.shadowColor = '#00e5ff';
+        ctx.shadowBlur = 12;
+        const grad = ctx.createLinearGradient(0, b.y, 0, b.y + b.h);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(1, 'rgba(0, 229, 255, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(b.x, b.y, b.w, b.h);
+        ctx.restore();
+      });
+    }
+
     function updateStars() {
       const pcx = player.x + player.w / 2;
       const pcy = player.y + player.h / 2;
       for (let i = stars.length - 1; i >= 0; i--) {
         const s = stars[i];
-        // Магнит: звезда тянется к кораблю
         if (effects.magnet > 0) {
           const dx = pcx - (s.x + s.w / 2);
           const dy = pcy - (s.y + s.h / 2);
@@ -616,11 +666,36 @@
       }
     }
 
+    function destroySpike(sp, i) {
+      burst(sp.x + sp.w / 2, sp.y + sp.h / 2, '#ff6b6b', 14, 3.5);
+      burst(sp.x + sp.w / 2, sp.y + sp.h / 2, '#ffd700', 6, 2);
+      spikes.splice(i, 1);
+      score += 5;
+      scoreEl.innerText = 'Счёт: ' + score;
+      sndExplode();
+      shake = 4;
+    }
+
     function updateSpikes() {
       for (let i = spikes.length - 1; i >= 0; i--) {
         const sp = spikes[i];
         sp.y += sp.speed;
         sp.rot += sp.rotSpeed;
+
+        // Проверяем попадание лазеров в шип
+        let destroyed = false;
+        for (let j = bullets.length - 1; j >= 0; j--) {
+          const b = bullets[j];
+          if (checkCollision(b, sp)) {
+            bullets.splice(j, 1);
+            destroySpike(sp, i);
+            destroyed = true;
+            break;
+          }
+        }
+        if (destroyed) continue;
+
+        // Столкновение с кораблём
         if (checkCollision(player, sp)) {
           if (player.invuln > 0) {
             burst(sp.x + sp.w / 2, sp.y + sp.h / 2, '#ff9a44', 10, 3);
@@ -664,6 +739,7 @@
       stars.length = 0;
       spikes.length = 0;
       bonuses.length = 0;
+      bullets.length = 0;
       particles.length = 0;
       player.invuln = 0;
       player.x = W / 2 - player.w / 2;
@@ -744,7 +820,6 @@
       });
     }
 
-    // Индикаторы активных улучшений (правый верхний угол)
     function drawEffects() {
       let y = 24;
       const items = [
@@ -756,7 +831,6 @@
         ctx.save();
         ctx.globalAlpha = it.time < 120 && Math.floor(it.time / 8) % 2 === 0 ? 0.35 : 1;
         const x = W - 40;
-        // Кристаллик
         ctx.shadowColor = it.st.glow;
         ctx.shadowBlur = 14;
         ctx.fillStyle = it.st.color;
@@ -768,7 +842,6 @@
         ctx.closePath();
         ctx.fill();
         ctx.shadowBlur = 0;
-        // Таймер в секундах
         ctx.fillStyle = '#cfe3ff';
         ctx.font = '11px Segoe UI, Arial';
         ctx.textAlign = 'right';
@@ -832,12 +905,14 @@
           }
         }
 
+        updateBullets();
         updateStars();
         updateBonuses();
         updateSpikes();
         drawStars();
         drawBonuses();
         drawSpikes();
+        drawBullets();
         drawCombo();
         drawEffects();
       }
