@@ -2,12 +2,19 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>Белый унитаз 3D</title>
+<title>Белый унитаз 3D — человек подходит и садится</title>
 <style>
-  body { margin: 0; overflow: hidden; background: #1a1a2e; }
+  body { margin: 0; overflow: hidden; background: #1a1a2e; font-family: sans-serif; }
+  #hint {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+    color: #ffffffcc; font-size: 13px; background: #00000066;
+    padding: 6px 12px; border-radius: 999px; user-select: none;
+  }
 </style>
 </head>
 <body>
+<div id="hint">Клик/тап — перезапустить анимацию · мышь — вращать камеру</div>
+
 <script type="importmap">
 {
   "imports": {
@@ -20,11 +27,12 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
+// ---------- Сцена ----------
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1a1a2e);
 
 const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.1, 100);
-camera.position.set(3.5, 2.8, 5.5);
+camera.position.set(4.2, 3.2, 6.5);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight);
@@ -34,9 +42,9 @@ document.body.appendChild(renderer.domElement);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
-controls.target.set(0, 1.2, 0);
+controls.target.set(0, 1.0, 0);
 
-// --- Свет ---
+// ---------- Свет ----------
 scene.add(new THREE.AmbientLight(0xffffff, 0.6));
 
 const keyLight = new THREE.DirectionalLight(0xffffff, 2.5);
@@ -49,86 +57,62 @@ const fillLight = new THREE.DirectionalLight(0xcfe8ff, 1.0);
 fillLight.position.set(-4, 3, -3);
 scene.add(fillLight);
 
-// --- Материал: белая керамика ---
+// ---------- Материалы ----------
 const ceramic = new THREE.MeshStandardMaterial({
-  color: 0xffffff,
-  roughness: 0.18,
-  metalness: 0.05,
-  envMapIntensity: 1.0
+  color: 0xffffff, roughness: 0.18, metalness: 0.05
 });
-
 const waterMat = new THREE.MeshStandardMaterial({
-  color: 0x9fd8ff,
-  roughness: 0.05,
-  metalness: 0.1,
-  transparent: true,
-  opacity: 0.75
+  color: 0x9fd8ff, roughness: 0.05, metalness: 0.1,
+  transparent: true, opacity: 0.75
 });
+const skinMat = new THREE.MeshStandardMaterial({ color: 0xe0b090, roughness: 0.6 });
+const clothMat = new THREE.MeshStandardMaterial({ color: 0x3a4a8a, roughness: 0.7 });
+const shoeMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.8 });
+const hairMat = new THREE.MeshStandardMaterial({ color: 0x2a1a1a, roughness: 0.8 });
 
-// --- Унитаз ---
+// ---------- Унитаз ----------
 const toilet = new THREE.Group();
 
-// 1. Чаша (профиль вращения)
 const bowlPoints = [
-  new THREE.Vector2(0.00, 0.00), // центр дна
-  new THREE.Vector2(0.42, 0.00), // внешний край дна
-  new THREE.Vector2(0.50, 0.25), // нижняя часть
-  new THREE.Vector2(0.58, 0.55), // расширение
-  new THREE.Vector2(0.62, 0.85), // верх чаши
-  new THREE.Vector2(0.58, 0.92), // кромка
-  new THREE.Vector2(0.50, 0.92), // внутренний край
-  new THREE.Vector2(0.45, 0.80), // спуск внутрь
-  new THREE.Vector2(0.30, 0.45), // глубина
-  new THREE.Vector2(0.20, 0.20), // дно чаши
-  new THREE.Vector2(0.00, 0.20)  // центр
+  new THREE.Vector2(0.00, 0.00),
+  new THREE.Vector2(0.42, 0.00),
+  new THREE.Vector2(0.50, 0.25),
+  new THREE.Vector2(0.58, 0.55),
+  new THREE.Vector2(0.62, 0.85),
+  new THREE.Vector2(0.58, 0.92),
+  new THREE.Vector2(0.50, 0.92),
+  new THREE.Vector2(0.45, 0.80),
+  new THREE.Vector2(0.30, 0.45),
+  new THREE.Vector2(0.20, 0.20),
+  new THREE.Vector2(0.00, 0.20)
 ];
 const bowlGeo = new THREE.LatheGeometry(bowlPoints, 48);
 const bowl = new THREE.Mesh(bowlGeo, ceramic);
-bowl.scale.set(1, 1, 1.25); // вытягиваем вперёд
-bowl.castShadow = true;
-bowl.receiveShadow = true;
+bowl.scale.set(1, 1, 1.25);
+bowl.castShadow = true; bowl.receiveShadow = true;
 toilet.add(bowl);
 
-// 2. Вода в чаше
-const water = new THREE.Mesh(
-  new THREE.CircleGeometry(0.33, 32),
-  waterMat
-);
+const water = new THREE.Mesh(new THREE.CircleGeometry(0.33, 32), waterMat);
 water.rotation.x = -Math.PI / 2;
 water.position.set(0, 0.30, 0.1);
 water.scale.set(1, 1.25, 1);
 toilet.add(water);
 
-// 3. Основание (пьедестал)
-const base = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.36, 0.44, 0.55, 32),
-  ceramic
-);
+const base = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.44, 0.55, 32), ceramic);
 base.position.set(0, 0.27, 0);
-base.castShadow = true;
-base.receiveShadow = true;
+base.castShadow = true; base.receiveShadow = true;
 toilet.add(base);
 
-// 4. Бачок
-const tank = new THREE.Mesh(
-  new THREE.BoxGeometry(1.15, 0.95, 0.45),
-  ceramic
-);
+const tank = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.95, 0.45), ceramic);
 tank.position.set(0, 1.35, -0.68);
-tank.castShadow = true;
-tank.receiveShadow = true;
+tank.castShadow = true; tank.receiveShadow = true;
 toilet.add(tank);
 
-// Крышка бачка
-const tankLid = new THREE.Mesh(
-  new THREE.BoxGeometry(1.25, 0.09, 0.52),
-  ceramic
-);
+const tankLid = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.09, 0.52), ceramic);
 tankLid.position.set(0, 1.86, -0.68);
 tankLid.castShadow = true;
 toilet.add(tankLid);
 
-// Кнопка слива
 const button = new THREE.Mesh(
   new THREE.CylinderGeometry(0.06, 0.06, 0.03, 20),
   new THREE.MeshStandardMaterial({ color: 0xd0d0d0, metalness: 0.8, roughness: 0.2 })
@@ -136,31 +120,24 @@ const button = new THREE.Mesh(
 button.position.set(0, 1.91, -0.68);
 toilet.add(button);
 
-// 5. Сиденье (тор + вытягивание)
-const seat = new THREE.Mesh(
-  new THREE.TorusGeometry(0.52, 0.075, 20, 64),
-  ceramic
-);
+const seat = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.075, 20, 64), ceramic);
 seat.rotation.x = Math.PI / 2;
 seat.scale.set(1, 1, 1.25);
 seat.position.set(0, 0.98, 0.08);
-seat.castShadow = true;
-seat.receiveShadow = true;
+seat.castShadow = true; seat.receiveShadow = true;
 toilet.add(seat);
 
-// 6. Крышка сиденья (поднята/закрыта — тут закрыта, чуть приподнята)
-const lid = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.56, 0.56, 0.045, 64),
-  ceramic
-);
-lid.scale.set(1, 1, 1.25);
-lid.position.set(0, 1.05, 0.08);
+// Крышка поднята (чтобы было видно, что человек садится на сиденье)
+const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.045, 64), ceramic);
+lid.scale.set(1, 1.25, 1);
+lid.position.set(0, 1.52, -0.50);
+lid.rotation.x = -Math.PI / 2.3;
 lid.castShadow = true;
 toilet.add(lid);
 
 scene.add(toilet);
 
-// --- Пол ---
+// ---------- Пол ----------
 const floor = new THREE.Mesh(
   new THREE.CircleGeometry(5, 64),
   new THREE.MeshStandardMaterial({ color: 0x2a2a44, roughness: 0.85 })
@@ -170,17 +147,178 @@ floor.position.y = -0.01;
 floor.receiveShadow = true;
 scene.add(floor);
 
-// --- Анимация ---
+// ---------- Человек ----------
+const person = new THREE.Group();
+
+// Ноги (две группы, чтобы сгибать в коленях)
+function makeLeg(x) {
+  const leg = new THREE.Group();
+  const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.32, 6, 12), clothMat);
+  thigh.position.y = -0.20;
+  thigh.castShadow = true;
+  leg.add(thigh);
+
+  const shin = new THREE.Group();
+  const shinMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.32, 6, 12), clothMat);
+  shinMesh.position.y = -0.20;
+  shinMesh.castShadow = true;
+  shin.add(shinMesh);
+
+  const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.09, 0.30), shoeMat);
+  shoe.position.set(0, -0.40, 0.06);
+  shoe.castShadow = true;
+  shin.add(shoe);
+
+  shin.position.y = -0.38;
+  leg.add(shin);
+
+  leg.position.set(x, 0.78, 0);
+  leg.userData.shin = shin;
+  return leg;
+}
+
+const legL = makeLeg(-0.14);
+const legR = makeLeg(0.14);
+person.add(legL, legR);
+
+// Торс
+const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.45, 8, 16), clothMat);
+torso.position.y = 1.08;
+torso.castShadow = true;
+person.add(torso);
+
+// Голова
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 24, 18), skinMat);
+head.position.y = 1.62;
+head.castShadow = true;
+person.add(head);
+
+// Волосы
+const hair = new THREE.Mesh(
+  new THREE.SphereGeometry(0.20, 24, 18, 0, Math.PI*2, 0, Math.PI*0.55),
+  hairMat
+);
+hair.position.y = 1.65;
+person.add(hair);
+
+// Руки
+function makeArm(x) {
+  const arm = new THREE.Group();
+  const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.30, 6, 12), clothMat);
+  upper.position.y = -0.18;
+  upper.castShadow = true;
+  arm.add(upper);
+
+  const fore = new THREE.Group();
+  const foreMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.28, 6, 12), skinMat);
+  foreMesh.position.y = -0.16;
+  foreMesh.castShadow = true;
+  fore.add(foreMesh);
+  fore.position.y = -0.34;
+  arm.add(fore);
+
+  arm.position.set(x, 1.40, 0);
+  arm.userData.fore = fore;
+  return arm;
+}
+
+const armL = makeArm(-0.34);
+const armR = makeArm(0.34);
+person.add(armL, armR);
+
+// Человек стартует сбоку от унитаза
+person.position.set(2.2, 0, 1.2);
+person.rotation.y = -Math.PI / 2;
+scene.add(person);
+
+// ---------- Анимация ----------
+const DURATION = 9.0; // сек на полный цикл
 const clock = new THREE.Clock();
+let t0 = 0;
+
+function resetAnim() {
+  t0 = clock.getElapsedTime();
+}
+
+function easeInOut(t) {
+  return t < 0.5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2) / 2;
+}
+
+function updatePerson(time) {
+  const t = ((time - t0) % DURATION) / DURATION; // 0..1
+
+  // Точки пути:
+  // 0.00–0.45: идёт от старта к точке перед унитазом
+  // 0.45–0.55: поворачивается к унитазу спиной (садится)
+  // 0.55–0.75: приседает и садится
+  // 0.75–0.95: сидит
+  // 0.95–1.00: снова встаёт (плавно к началу)
+
+  const startPos = new THREE.Vector3(2.2, 0, 1.2);
+  const frontPos = new THREE.Vector3(0, 0, 1.15);
+
+  // 1. Ходьба
+  let walkT = Math.min(t / 0.45, 1);
+  const pos = new THREE.Vector3().lerpVectors(startPos, frontPos, easeInOut(walkT));
+  person.position.copy(pos);
+
+  // Поворот: сначала лицом к унитазу, потом спиной
+  let yaw;
+  if (t < 0.45) {
+    yaw = -Math.PI / 2; // идёт боком/лицом к цели
+  } else if (t < 0.60) {
+    const k = easeInOut((t - 0.45) / 0.15);
+    yaw = -Math.PI / 2 + k * (Math.PI); // разворачивается спиной к унитазу
+  } else {
+    yaw = Math.PI / 2; // сидит спиной к бачку, лицом от него
+  }
+  person.rotation.y = yaw;
+
+  // 2. Приседание
+  let squat = 0; // 0 — стоит, 1 — сидит
+  if (t > 0.50 && t < 0.75) {
+    squat = easeInOut((t - 0.50) / 0.25);
+  } else if (t >= 0.75 && t < 0.95) {
+    squat = 1;
+  } else if (t >= 0.95) {
+    squat = 1 - easeInOut((t - 0.95) / 0.05);
+  }
+
+  // Смещение таза вниз и вперёд
+  person.position.y = -0.55 * squat; // садимся ниже
+  person.position.z = 1.15 - 0.55 * squat; // ближе к унитазу
+
+  // Ноги: сгибаем в коленях
+  const legAngle = squat * 1.45;
+  legL.rotation.x = -legAngle;
+  legR.rotation.x = -legAngle;
+  legL.userData.shin.rotation.x = legAngle * 1.3;
+  legR.userData.shin.rotation.x = legAngle * 1.3;
+
+  // Руки: слегка разводим при посадке
+  armL.rotation.x = -squat * 0.6;
+  armR.rotation.x = -squat * 0.6;
+  armL.userData.fore.rotation.x = squat * 0.8;
+  armR.userData.fore.rotation.x = squat * 0.8;
+
+  // Лёгкое покачивание при ходьбе
+  const walkCycle = Math.sin(time * 8) * (t < 0.45 ? 1 : 0);
+  legL.rotation.z = walkCycle * 0.08;
+  legR.rotation.z = -walkCycle * 0.08;
+  torso.rotation.z = walkCycle * 0.03;
+}
+
 function animate() {
-  const t = clock.getElapsedTime();
-  // лёгкое покачивание
-  toilet.rotation.y = Math.sin(t * 0.25) * 0.08;
+  const time = clock.getElapsedTime();
+  updatePerson(time);
   controls.update();
   renderer.render(scene, camera);
   requestAnimationFrame(animate);
 }
 animate();
+
+// Клик/тап — перезапуск
+renderer.domElement.addEventListener('pointerdown', () => resetAnim());
 
 window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
