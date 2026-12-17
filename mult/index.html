@@ -2,9 +2,9 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>Стул Судьбы 3D</title>
+<title>Белый унитаз 3D</title>
 <style>
-  body { margin: 0; overflow: hidden; background: #0b0b1a; }
+  body { margin: 0; overflow: hidden; background: #1a1a2e; }
 </style>
 </head>
 <body>
@@ -21,121 +21,161 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0b0b1a);
+scene.background = new THREE.Color(0x1a1a2e);
 
 const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.1, 100);
-camera.position.set(4, 3, 6);
+camera.position.set(3.5, 2.8, 5.5);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
+controls.target.set(0, 1.2, 0);
 
-// Свет
-const ambient = new THREE.AmbientLight(0xffffff, 0.4);
-scene.add(ambient);
+// --- Свет ---
+scene.add(new THREE.AmbientLight(0xffffff, 0.6));
 
-const keyLight = new THREE.DirectionalLight(0xc8a2ff, 2);
-keyLight.position.set(5, 8, 5);
+const keyLight = new THREE.DirectionalLight(0xffffff, 2.5);
+keyLight.position.set(5, 8, 4);
 keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(1024, 1024);
 scene.add(keyLight);
 
-const rimLight = new THREE.PointLight(0xff4fd8, 3, 20);
-rimLight.position.set(-4, 2, -3);
-scene.add(rimLight);
+const fillLight = new THREE.DirectionalLight(0xcfe8ff, 1.0);
+fillLight.position.set(-4, 3, -3);
+scene.add(fillLight);
 
-// Материалы
-const porcelain = new THREE.MeshStandardMaterial({
-  color: 0x2a1a4a,
-  roughness: 0.25,
+// --- Материал: белая керамика ---
+const ceramic = new THREE.MeshStandardMaterial({
+  color: 0xffffff,
+  roughness: 0.18,
+  metalness: 0.05,
+  envMapIntensity: 1.0
+});
+
+const waterMat = new THREE.MeshStandardMaterial({
+  color: 0x9fd8ff,
+  roughness: 0.05,
   metalness: 0.1,
-  emissive: 0x120024,
-  emissiveIntensity: 0.5
+  transparent: true,
+  opacity: 0.75
 });
 
-const crystalMat = new THREE.MeshPhysicalMaterial({
-  color: 0xb06bff,
-  emissive: 0x7a00ff,
-  emissiveIntensity: 1.2,
-  roughness: 0.1,
-  metalness: 0.2,
-  transmission: 0.6,
-  thickness: 1
-});
-
-// Группа унитаза
+// --- Унитаз ---
 const toilet = new THREE.Group();
 
-// Бачок
-const tank = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.4, 0.6), porcelain);
-tank.position.set(0, 1.7, -0.8);
+// 1. Чаша (профиль вращения)
+const bowlPoints = [
+  new THREE.Vector2(0.00, 0.00), // центр дна
+  new THREE.Vector2(0.42, 0.00), // внешний край дна
+  new THREE.Vector2(0.50, 0.25), // нижняя часть
+  new THREE.Vector2(0.58, 0.55), // расширение
+  new THREE.Vector2(0.62, 0.85), // верх чаши
+  new THREE.Vector2(0.58, 0.92), // кромка
+  new THREE.Vector2(0.50, 0.92), // внутренний край
+  new THREE.Vector2(0.45, 0.80), // спуск внутрь
+  new THREE.Vector2(0.30, 0.45), // глубина
+  new THREE.Vector2(0.20, 0.20), // дно чаши
+  new THREE.Vector2(0.00, 0.20)  // центр
+];
+const bowlGeo = new THREE.LatheGeometry(bowlPoints, 48);
+const bowl = new THREE.Mesh(bowlGeo, ceramic);
+bowl.scale.set(1, 1, 1.25); // вытягиваем вперёд
+bowl.castShadow = true;
+bowl.receiveShadow = true;
+toilet.add(bowl);
+
+// 2. Вода в чаше
+const water = new THREE.Mesh(
+  new THREE.CircleGeometry(0.33, 32),
+  waterMat
+);
+water.rotation.x = -Math.PI / 2;
+water.position.set(0, 0.30, 0.1);
+water.scale.set(1, 1.25, 1);
+toilet.add(water);
+
+// 3. Основание (пьедестал)
+const base = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.36, 0.44, 0.55, 32),
+  ceramic
+);
+base.position.set(0, 0.27, 0);
+base.castShadow = true;
+base.receiveShadow = true;
+toilet.add(base);
+
+// 4. Бачок
+const tank = new THREE.Mesh(
+  new THREE.BoxGeometry(1.15, 0.95, 0.45),
+  ceramic
+);
+tank.position.set(0, 1.35, -0.68);
 tank.castShadow = true;
+tank.receiveShadow = true;
 toilet.add(tank);
 
 // Крышка бачка
-const tankLid = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.12, 0.7), porcelain);
-tankLid.position.set(0, 2.46, -0.8);
+const tankLid = new THREE.Mesh(
+  new THREE.BoxGeometry(1.25, 0.09, 0.52),
+  ceramic
+);
+tankLid.position.set(0, 1.86, -0.68);
+tankLid.castShadow = true;
 toilet.add(tankLid);
 
-// Чаша (основание)
-const base = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 1.2, 32), porcelain);
-base.position.set(0, 0.6, 0);
-base.castShadow = true;
-toilet.add(base);
+// Кнопка слива
+const button = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.06, 0.06, 0.03, 20),
+  new THREE.MeshStandardMaterial({ color: 0xd0d0d0, metalness: 0.8, roughness: 0.2 })
+);
+button.position.set(0, 1.91, -0.68);
+toilet.add(button);
 
-// Чаша (верхняя часть, эллипсоид)
-const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.85, 32, 24, 0, Math.PI*2, Math.PI/2, Math.PI/2), porcelain);
-bowl.scale.set(1, 0.55, 1.25);
-bowl.position.set(0, 1.25, 0.2);
-bowl.castShadow = true;
-toilet.add(bowl);
-
-// Сиденье (тор)
-const seat = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.12, 16, 48), porcelain);
+// 5. Сиденье (тор + вытягивание)
+const seat = new THREE.Mesh(
+  new THREE.TorusGeometry(0.52, 0.075, 20, 64),
+  ceramic
+);
 seat.rotation.x = Math.PI / 2;
-seat.scale.set(1, 1.1, 1);
-seat.position.set(0, 1.68, 0.25);
+seat.scale.set(1, 1, 1.25);
+seat.position.set(0, 0.98, 0.08);
 seat.castShadow = true;
+seat.receiveShadow = true;
 toilet.add(seat);
 
-// Кристаллы
-function makeCrystal(x, y, z, s) {
-  const geo = new THREE.ConeGeometry(0.18 * s, 0.8 * s, 6);
-  const mesh = new THREE.Mesh(geo, crystalMat);
-  mesh.position.set(x, y, z);
-  mesh.rotation.y = Math.random() * Math.PI;
-  mesh.rotation.z = (Math.random() - 0.5) * 0.4;
-  mesh.castShadow = true;
-  return mesh;
-}
-
-toilet.add(makeCrystal(0, 2.2, 0.4, 1.4));
-toilet.add(makeCrystal(0.45, 2.0, 0.1, 1.1));
-toilet.add(makeCrystal(-0.45, 1.95, 0.1, 1.0));
-toilet.add(makeCrystal(0.25, 1.8, 0.7, 0.8));
-toilet.add(makeCrystal(-0.3, 1.85, 0.6, 0.9));
+// 6. Крышка сиденья (поднята/закрыта — тут закрыта, чуть приподнята)
+const lid = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.56, 0.56, 0.045, 64),
+  ceramic
+);
+lid.scale.set(1, 1, 1.25);
+lid.position.set(0, 1.05, 0.08);
+lid.castShadow = true;
+toilet.add(lid);
 
 scene.add(toilet);
 
-// Пол
+// --- Пол ---
 const floor = new THREE.Mesh(
-  new THREE.CircleGeometry(6, 64),
-  new THREE.MeshStandardMaterial({ color: 0x120024, roughness: 0.8 })
+  new THREE.CircleGeometry(5, 64),
+  new THREE.MeshStandardMaterial({ color: 0x2a2a44, roughness: 0.85 })
 );
 floor.rotation.x = -Math.PI / 2;
-floor.position.y = -0.05;
+floor.position.y = -0.01;
 floor.receiveShadow = true;
 scene.add(floor);
 
-// Анимация вращения
+// --- Анимация ---
 const clock = new THREE.Clock();
 function animate() {
   const t = clock.getElapsedTime();
-  toilet.rotation.y = Math.sin(t * 0.3) * 0.15;
-  crystalMat.emissiveIntensity = 1.2 + Math.sin(t * 2) * 0.3;
+  // лёгкое покачивание
+  toilet.rotation.y = Math.sin(t * 0.25) * 0.08;
   controls.update();
   renderer.render(scene, camera);
   requestAnimationFrame(animate);
