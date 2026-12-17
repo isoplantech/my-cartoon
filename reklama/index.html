@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Сканирование · Портал</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0b14; }
+  canvas { display: block; }
+  #hint {
+    position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+    color: #ffffffcc; font-size: 13px; background: #00000066;
+    padding: 6px 14px; border-radius: 999px; user-select: none; z-index: 2;
+    font-family: Georgia, serif; letter-spacing: 0.5px; pointer-events: none;
+    backdrop-filter: blur(4px);
+  }
+</style>
+</head>
+<body>
+<div id="hint">тап — начать сначала</div>
+<script>
+// ============ СЦЕНА: «Находит QR → сканирует → прекрасное место» ============
+const W = 1280, H = 720;
+const cv = document.createElement('canvas');
+document.body.appendChild(cv);
+const g = cv.getContext('2d');
+
+function fit() {
+  cv.width  = innerWidth  * devicePixelRatio;
+  cv.height = innerHeight * devicePixelRatio;
+  cv.style.width  = innerWidth  + 'px';
+  cv.style.height = innerHeight + 'px';
+}
+fit();
+addEventListener('resize', fit);
+
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const lerp  = (a, b, t) => a + (b - a) * t;
+const ease  = t => t < 0.5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2) / 2;
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+const pulse = (t, s) => Math.sin(t * s) * 0.5 + 0.5;
+
+function rr(x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+
+// ---------- сгенерированный QR (визуальный) ----------
+const QR = (() => {
+  const N = 21, m = [];
+  for (let y = 0; y < N; y++) {
+    m[y] = [];
+    for (let x = 0; x < N; x++) {
+      const fin = (x < 7 && y < 7) || (x > 13 && y < 7) || (x < 7 && y > 13);
+      if (fin) {
+        const fx = x % 14, fy = y % 14;
+        const ring = fx === 0 || fx === 6 || fy === 0 || fy === 6;
+        const core = fx >= 2 && fx <= 4 && fy >= 2 && fy <= 4;
+        m[y][x] = ring || core;
+      } else {
+        const n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+        m[y][x] = (n - Math.floor(n)) > 0.5;
+      }
+    }
+  }
+  return m;
+})();
+
+function drawQR(x, y, size, glow = 0) {
+  const N = QR.length, cell = size / N;
+  if (glow) {
+    g.save();
+    g.shadowColor = '#9fe8ff';
+    g.shadowBlur = 28 * glow;
+    g.fillStyle = '#d6f4ff';
+    g.fillRect(x - cell, y - cell, size + cell * 2, size + cell * 2);
+    g.restore();
+  }
+  g.fillStyle = '#1a1a1a';
+  for (let yy = 0; yy < N; yy++)
+    for (let xx = 0; xx < N; xx++)
+      if (QR[yy][xx])
+        g.fillRect(x + xx * cell, y + yy * cell, cell + 0.5, cell + 0.5);
+}
+
+// ---------- персонаж (со спины/сбоку, держит телефон) ----------
+function drawPerson(x, y, s, t, scan = 0) {
+  g.save();
+  g.translate(x, y + Math.sin(t * 1.8) * 2);
+  g.scale(s, s);
+  g.rotate(Math.sin(t * 1.1) * 0.01);
+
+  // тень
+  g.fillStyle = 'rgba(0,0,0,0.18)';
+  g.beginPath(); g.ellipse(0, 150, 80, 16, 0, 0, 7); g.fill();
+
+  // ноги
+  g.strokeStyle = '#7f7f86'; g.lineWidth = 20; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(-14, 36); g.lineTo(-26, 104); g.lineTo(-30, 146); g.stroke();
+  g.beginPath(); g.moveTo(14, 36); g.lineTo(30, 104); g.lineTo(34, 146); g.stroke();
+
+  // тапки
+  g.fillStyle = '#5d4c3c';
+  g.beginPath(); g.ellipse(-32, 152, 20, 8, 0, 0, 7); g.fill();
+  g.beginPath(); g.ellipse(38, 152, 20, 8, 0, 0, 7); g.fill();
+
+  // торс
+  g.fillStyle = '#f1ece0';
+  rr(-32, -40, 64, 82, 18); g.fill();
+
+  // руки
+  const arm = Math.sin(t * 1.4) * 2;
+  g.strokeStyle = '#e3b58a'; g.lineWidth = 13; g.lineCap = 'round';
+  // левая рука держит телефон перед собой
+  g.beginPath(); g.moveTo(-26, -20 + arm); g.lineTo(-48, 12); g.lineTo(-20, 28); g.stroke();
+  // правая
+  g.beginPath(); g.moveTo(26, -20 - arm); g.lineTo(52, 16); g.lineTo(30, 36); g.stroke();
+
+  // телефон в левой руке
+  g.save();
+  g.translate(-16, 26);
+  g.rotate(-0.25 + scan * 0.05);
+  g.fillStyle = '#222';
+  rr(-10, -16, 22, 38, 5); g.fill();
+  g.fillStyle = '#101018';
+  rr(-7, -12, 16, 30, 3); g.fill();
+  // экран светится
+  g.fillStyle = `rgba(120,220,255,${0.35 + 0.45 * pulse(t, 4) + scan * 0.2})`;
+  rr(-7, -12, 16, 30, 3); g.fill();
+  g.restore();
+
+  // голова
+  g.fillStyle = '#e3b58a';
+  g.beginPath(); g.arc(0, -64, 25, 0, 7); g.fill();
+  g.fillStyle = '#463527';
+  g.beginPath(); g.arc(0, -72, 25, Math.PI, Math.PI * 2); g.fill();
+
+  // глаза (в сторону QR)
+  g.fillStyle = '#2a2018';
+  g.beginPath(); g.arc(-8, -66, 2.8, 0, 7); g.fill();
+  g.beginPath(); g.arc(10, -66, 2.8, 0, 7); g.fill();
+
+  // рот
+  g.strokeStyle = '#2a2018'; g.lineWidth = 2.5;
+  g.beginPath(); g.arc(0, -56, 7, Math.PI * 0.15, Math.PI * 0.85); g.stroke();
+
+  g.restore();
+}
+
+// ---------- футболка с QR на груди (крупно, для сцены «нашёл») ----------
+function drawShirt(x, y, s, t, glow) {
+  g.save();
+  g.translate(x, y + Math.sin(t * 1.2) * 3);
+  g.scale(s, s);
+  g.rotate(Math.sin(t * 0.9) * 0.01);
+
+  // тень
+  g.fillStyle = 'rgba(0,0,0,0.15)';
+  g.beginPath(); g.ellipse(0, 190, 110, 18, 0, 0, 7); g.fill();
+
+  // силуэт футболки
+  g.fillStyle = '#f7f4ec';
+  g.beginPath();
+  g.moveTo(-95, -70);
+  g.quadraticCurveTo(-130, -55, -120, 40);
+  g.lineTo(-70, 50);
+  g.lineTo(-60, 160);
+  g.lineTo(60, 160);
+  g.lineTo(70, 50);
+  g.lineTo(120, 40);
+  g.quadraticCurveTo(130, -55, 95, -70);
+  g.quadraticCurveTo(0, -45, -95, -70);
+  g.closePath();
+  g.fill();
+
+  // ворот
+  g.strokeStyle = '#d8d2c4'; g.lineWidth = 4;
+  g.beginPath(); g.arc(0, -58, 26, 0.15, Math.PI - 0.15); g.stroke();
+
+  // QR на груди
+  const size = 150;
+  drawQR(-size/2, -10, size, glow);
+
+  // подпись под QR
+  g.fillStyle = 'rgba(40,40,50,0.55)';
+  g.font = '13px Georgia';
+  g.textAlign = 'center';
+  g.fillText('наведи камеру', 0, 162 + Math.sin(t * 2) * 1.5);
+
+  g.restore();
+}
+
+// ---------- фон «ночь/город» для поиска ----------
+function drawNight(t) {
+  const grd = g.createLinearGradient(0, 0, 0, H);
+  grd.addColorStop(0, '#0a0a14');
+  grd.addColorStop(1, '#141426');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, W, H);
+
+  // луна
+  g.fillStyle = 'rgba(240,235,210,0.9)';
+  g.beginPath(); g.arc(W - 220, 130, 44, 0, 7); g.fill();
+
+  // дома
+  for (let i = 0; i < 9; i++) {
+    const bw = 140, bx = i * 160 - 60;
+    const bh = 170 + (i % 3) * 80;
+    g.fillStyle = '#171726';
+    g.fillRect(bx, H - bh, bw, bh);
+    g.fillStyle = '#3a3a58';
+    for (let wy = 0; wy < 3; wy++)
+      for (let wx = 0; wx < 3; wx++)
+        if ((i + wy + wx) % 3 === 0)
+          g.fillRect(bx + 22 + wx * 36, H - bh + 26 + wy * 46, 16, 22);
+  }
+}
+
+// ---------- фон «прекрасное место» ----------
+function drawWonder(t, reveal) {
+  // нежное небо
+  const sky = g.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, `hsl(${205 + Math.sin(t*0.4)*8}, 70%, ${lerp(14, 58, reveal)}%)`);
+  sky.addColorStop(1, `hsl(${38 + Math.sin(t*0.3)*6}, 80%, ${lerp(10, 78, reveal)}%)`);
+  g.fillStyle = sky;
+  g.fillRect(0, 0, W, H);
+
+  // солнце
+  const sunX = W/2, sunY = H*0.42;
+  const rad = 320 + pulse(t, 0.8) * 20;
+  const sg = g.createRadialGradient(sunX, sunY, 10, sunX, sunY, rad);
+  sg.addColorStop(0, `rgba(255,245,200,${0.95 * reveal})`);
+  sg.addColorStop(0.4, `rgba(255,210,130,${0.35 * reveal})`);
+  sg.addColorStop(1, 'rgba(255,180,90,0)');
+  g.fillStyle = sg;
+  g.fillRect(0, 0, W, H);
+
+  // световой столб
+  g.save();
+  g.globalAlpha = 0.25 * reveal;
+  g.fillStyle = '#fff6d8';
+  g.beginPath();
+  g.moveTo(W/2 - 90, 0);
+  g.lineTo(W/2 + 90, 0);
+  g.lineTo(W/2 + 260, H);
+  g.lineTo(W/2 - 260, H);
+  g.closePath();
+  g.fill();
+  g.restore();
+
+  // холмы
+  g.fillStyle = `hsla(150, 35%, ${lerp(18, 32, reveal)}%, 0.9)`;
+  g.beginPath();
+  g.moveTo(0, H);
+  g.quadraticCurveTo(W*0.25, H*0.72, W*0.5, H*0.8);
+  g.quadraticCurveTo(W*0.75, H*0.7, W, H*0.82);
+  g.lineTo(W, H);
+  g.closePath();
+  g.fill();
+
+  // дерево
+  const tx = W*0.66, ty = H*0.80;
+  g.strokeStyle = `hsla(28, 40%, ${lerp(18, 30, reveal)}%, 1)`;
+  g.lineWidth = 16; g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(tx, ty);
+  g.quadraticCurveTo(tx - 10, ty - 90, tx + 4, ty - 150);
+  g.stroke();
+
+  g.fillStyle = `hsla(145, 45%, ${lerp(22, 42, reveal)}%, 0.95)`;
+  g.beginPath();
+  g.arc(tx + 4, ty - 180, 70 + pulse(t, 1.2) * 4, 0, 7);
+  g.arc(tx - 50, ty - 160, 46, 0, 7);
+  g.arc(tx + 56, ty - 160, 46, 0, 7);
+  g.fill();
+
+  // парящие частицы
+  for (let i = 0; i < 70; i++) {
+    const seed = i * 91.7;
+    const px = ((seed * 3.1) % W + Math.sin(t * 0.6 + i) * 20) % W;
+    const py = (H*0.15 + ((seed * 5.7) % (H*0.75)) - t * (14 + i % 9)) % (H*0.9);
+    const a = 0.25 + 0.5 * pulse(t + i, 1.6);
+    g.fillStyle = `rgba(255,240,190,${a * reveal})`;
+    g.beginPath();
+    g.arc(px, py, 2 + (i % 3), 0, 7);
+    g.fill();
+  }
+}
+
+// ---------- эффект «портала» (кольцо при скане) ----------
+function drawPortalRing(cx, cy, r, alpha, t) {
+  g.save();
+  g.globalAlpha = alpha;
+  for (let i = 0; i < 3; i++) {
+    g.strokeStyle = `hsla(${190 + i * 40 + t * 40}, 90%, 75%, 0.8)`;
+    g.lineWidth = 5 - i;
+    g.beginPath();
+    g.arc(cx, cy, r + i * 26 + Math.sin(t * 3 + i) * 6, 0, Math.PI * 2);
+    g.stroke();
+  }
+  g.restore();
+}
+
+// ---------- субтитры ----------
+function subtitle(text, alpha) {
+  if (alpha <= 0.01) return;
+  g.save();
+  g.globalAlpha = clamp(alpha, 0, 1);
+  g.font = '26px Georgia, serif';
+  g.textAlign = 'center';
+  g.lineWidth = 5;
+  g.strokeStyle = 'rgba(0,0,0,0.65)';
+  g.fillStyle = '#ffffff';
+  const words = text.split(' ');
+  const lines = [];
+  let cur = '';
+  for (const w of words) {
+    if (g.measureText(cur + ' ' + w).width > W - 260 && cur) {
+      lines.push(cur); cur = w;
+    } else cur = cur ? cur + ' ' + w : w;
+  }
+  lines.push(cur);
+  lines.forEach((ln, i) => {
+    const y = H - 70 - (lines.length - 1 - i) * 34;
+    g.strokeText(ln, W / 2, y);
+    g.fillText(ln, W / 2, y);
+  });
+  g.restore();
+}
+
+// ---------- ТАЙМЛАЙН СЦЕНЫ ----------
+// 0–5: ночной город, человек замечает футболку/QR
+// 5–11: приближение, QR светится, наводит телефон
+// 11–15: вспышка, кольцо портала
+// 15–28: прекрасное место (раскрывается)
+// 28–32: финальный текст
+const TOTAL = 32;
+let started = false;
+let startTs = 0;
+
+function frame(now) {
+  requestAnimationFrame(frame);
+
+  const scale = Math.min(cv.width / W, cv.height / H);
+  g.setTransform(
+    scale, 0, 0, scale,
+    (cv.width - W * scale) / 2,
+    (cv.height - H * scale) / 2
+  );
+
+  if (!started) {
+    drawNight(now / 1000);
+    g.fillStyle = '#e8d8c0';
+    g.font = '40px Georgia';
+    g.textAlign = 'center';
+    g.fillText('Найди свой Stinky QR', W/2, H/2 - 20);
+    g.font = '22px Georgia';
+    g.fillStyle = 'rgba(232,216,192,0.8)';
+    g.fillText('тап — начать', W/2, H/2 + 34 + Math.sin(now / 400) * 3);
+    return;
+  }
+
+  const time = (now - startTs) / 1000;
+  const t = Math.min(time, TOTAL);
+
+  if (t < 11) {
+    // ночь + человек + всплывающая футболка
+    drawNight(t);
+
+    // человек внизу слева
+    drawPerson(W*0.30, H*0.68, 1.05, t, clamp((t - 4) / 5, 0, 1));
+
+    // футболка с QR справа/в центре (как найденный объект)
+    const appear = easeOut(clamp((t - 2) / 2, 0, 1));
+    const glow = clamp((t - 4) / 4, 0, 1);
+    g.save();
+    g.translate(W*0.68, H*0.52);
+    g.scale(lerp(0.7, 1.05, appear), lerp(0.7, 1.05, appear));
+    g.globalAlpha = appear;
+    drawShirt(0, 0, 1.0, t, glow);
+    g.restore();
+
+    // луч сканирования от телефона к QR
+    if (t > 5 && t < 11) {
+      const k = clamp((t - 5) / 5, 0, 1);
+      g.save();
+      g.globalAlpha = 0.5 + 0.3 * pulse(t, 6);
+      g.strokeStyle = 'rgba(140,230,255,0.9)';
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(W*0.32, H*0.66);
+      g.lineTo(lerp(W*0.32, W*0.64, k), lerp(H*0.66, H*0.48, k));
+      g.stroke();
+      g.restore();
+    }
+
+    subtitle(
+      t < 4 ? 'Однажды я увидел на футболке странный квадрат…'
+            : '…и решил навести камеру.',
+      Math.min(t / 0.6, (11 - t) / 0.6, 1)
+    );
+
+  } else if (t < 15) {
+    // вспышка и кольцо портала
+    const k = clamp((t - 11) / 4, 0, 1);
+    drawNight(t);
+    drawShirt(W*0.68, H*0.52, 1.0, t, 1);
+
+    // белая вспышка
+    g.fillStyle = `rgba(255,255,255,${Math.sin(k * Math.PI) * 0.85})`;
+    g.fillRect(0, 0, W, H);
+
+    drawPortalRing(W*0.64, H*0.48, 40 + k * 160, 1 - k * 0.4, t);
+
+    subtitle('Портал открылся.', Math.min(k * 2, 1));
+  } else {
+    // прекрасное место
+    const k = clamp((t - 15) / 13, 0, 1);
+    const reveal = easeOut(clamp((t - 15) / 5, 0, 1));
+    drawWonder(t, reveal);
+
+    // на переднем плане маленький силуэт человека (вошёл)
+    if (t > 17) {
+      const a = clamp((t - 17) / 2, 0, 1);
+      g.save();
+      g.globalAlpha = a * 0.85;
+      g.fillStyle = '#2a2018';
+      g.beginPath(); g.arc(W*0.5, H*0.82, 16, 0, 7); g.fill();
+      rr(W*0.5 - 18, H*0.83, 36, 62, 14); g.fill();
+      g.restore();
+    }
+
+    // светящийся QR в небе как «ключ»
+    const qs = 70 + pulse(t, 1.5) * 6;
+    drawQR(W/2 - qs/2, H*0.28 - qs/2, qs, 0.8);
+
+    subtitle(
+      t < 22 ? 'Здесь тихо. Здесь тепло. Здесь можно просто быть.'
+             : 'И помни: свой портал можно найти в самый неожиданный момент.',
+      Math.min((t - 15) / 0.8, (TOTAL - t) / 0.8, 1)
+    );
+
+    if (t >= TOTAL) {
+      g.fillStyle = 'rgba(0,0,0,0.82)';
+      g.fillRect(0, 0, W, H);
+      g.fillStyle = '#f3ead6';
+      g.font = '36px Georgia';
+      g.textAlign = 'center';
+      g.fillText('Конец', W/2, H/2 - 10);
+      g.font = '20px Georgia';
+      g.fillStyle = 'rgba(243,234,214,0.75)';
+      g.fillText('тап — сначала', W/2, H/2 + 38);
+    }
+  }
+}
+
+requestAnimationFrame(frame);
+
+addEventListener('pointerdown', () => {
+  started = true;
+  startTs = performance.now();
+});
+</script>
+</body>
+</html>
