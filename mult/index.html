@@ -2,107 +2,151 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>Стул Судьбы — мультфильм</title>
+<title>Стул Судьбы 3D</title>
 <style>
-  body { margin: 0; background: #0b0b1a; display: flex; justify-content: center; align-items: center; height: 100vh; }
-  canvas { border-radius: 16px; box-shadow: 0 0 40px rgba(128, 0, 255, 0.5); }
+  body { margin: 0; overflow: hidden; background: #0b0b1a; }
 </style>
 </head>
 <body>
-<canvas id="c" width="600" height="600"></canvas>
-<script>
-const canvas = document.getElementById('c');
-const ctx = canvas.getContext('2d');
-let t = 0;
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-function drawToilet() {
-  // Унитаз
-  ctx.fillStyle = '#3a2a6a';
-  ctx.beginPath();
-  ctx.ellipse(300, 420, 120, 40, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillRect(220, 420, 160, 80);
-  ctx.fillStyle = '#2a1a4a';
-  ctx.beginPath();
-  ctx.ellipse(300, 500, 80, 20, 0, 0, Math.PI * 2);
-  ctx.fill();
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0b1a);
 
-  // Кристаллы
-  const crystals = [
-    {x: 260, y: 330, s: 1.2},
-    {x: 300, y: 300, s: 1.5},
-    {x: 340, y: 330, s: 1.1},
-  ];
-  crystals.forEach(c => {
-    ctx.save();
-    ctx.translate(c.x, c.y);
-    ctx.scale(c.s, c.s);
-    ctx.fillStyle = 'rgba(180, 100, 255, 0.8)';
-    ctx.beginPath();
-    ctx.moveTo(0, -40);
-    ctx.lineTo(20, 0);
-    ctx.lineTo(0, 40);
-    ctx.lineTo(-20, 0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-  });
+const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.1, 100);
+camera.position.set(4, 3, 6);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+
+// Свет
+const ambient = new THREE.AmbientLight(0xffffff, 0.4);
+scene.add(ambient);
+
+const keyLight = new THREE.DirectionalLight(0xc8a2ff, 2);
+keyLight.position.set(5, 8, 5);
+keyLight.castShadow = true;
+scene.add(keyLight);
+
+const rimLight = new THREE.PointLight(0xff4fd8, 3, 20);
+rimLight.position.set(-4, 2, -3);
+scene.add(rimLight);
+
+// Материалы
+const porcelain = new THREE.MeshStandardMaterial({
+  color: 0x2a1a4a,
+  roughness: 0.25,
+  metalness: 0.1,
+  emissive: 0x120024,
+  emissiveIntensity: 0.5
+});
+
+const crystalMat = new THREE.MeshPhysicalMaterial({
+  color: 0xb06bff,
+  emissive: 0x7a00ff,
+  emissiveIntensity: 1.2,
+  roughness: 0.1,
+  metalness: 0.2,
+  transmission: 0.6,
+  thickness: 1
+});
+
+// Группа унитаза
+const toilet = new THREE.Group();
+
+// Бачок
+const tank = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.4, 0.6), porcelain);
+tank.position.set(0, 1.7, -0.8);
+tank.castShadow = true;
+toilet.add(tank);
+
+// Крышка бачка
+const tankLid = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.12, 0.7), porcelain);
+tankLid.position.set(0, 2.46, -0.8);
+toilet.add(tankLid);
+
+// Чаша (основание)
+const base = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 1.2, 32), porcelain);
+base.position.set(0, 0.6, 0);
+base.castShadow = true;
+toilet.add(base);
+
+// Чаша (верхняя часть, эллипсоид)
+const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.85, 32, 24, 0, Math.PI*2, Math.PI/2, Math.PI/2), porcelain);
+bowl.scale.set(1, 0.55, 1.25);
+bowl.position.set(0, 1.25, 0.2);
+bowl.castShadow = true;
+toilet.add(bowl);
+
+// Сиденье (тор)
+const seat = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.12, 16, 48), porcelain);
+seat.rotation.x = Math.PI / 2;
+seat.scale.set(1, 1.1, 1);
+seat.position.set(0, 1.68, 0.25);
+seat.castShadow = true;
+toilet.add(seat);
+
+// Кристаллы
+function makeCrystal(x, y, z, s) {
+  const geo = new THREE.ConeGeometry(0.18 * s, 0.8 * s, 6);
+  const mesh = new THREE.Mesh(geo, crystalMat);
+  mesh.position.set(x, y, z);
+  mesh.rotation.y = Math.random() * Math.PI;
+  mesh.rotation.z = (Math.random() - 0.5) * 0.4;
+  mesh.castShadow = true;
+  return mesh;
 }
 
-function drawPlane(x, y, scale, angle) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(angle);
-  ctx.scale(scale, scale);
-  ctx.fillStyle = '#c8a2ff';
-  // Фюзеляж (колбаска)
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 40, 12, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // Крылья
-  ctx.beginPath();
-  ctx.moveTo(-10, -5);
-  ctx.lineTo(-20, -25);
-  ctx.lineTo(0, -20);
-  ctx.lineTo(20, -25);
-  ctx.lineTo(10, -5);
-  ctx.closePath();
-  ctx.fill();
-  // Хвост
-  ctx.beginPath();
-  ctx.moveTo(-30, 0);
-  ctx.lineTo(-50, 10);
-  ctx.lineTo(-40, 0);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
+toilet.add(makeCrystal(0, 2.2, 0.4, 1.4));
+toilet.add(makeCrystal(0.45, 2.0, 0.1, 1.1));
+toilet.add(makeCrystal(-0.45, 1.95, 0.1, 1.0));
+toilet.add(makeCrystal(0.25, 1.8, 0.7, 0.8));
+toilet.add(makeCrystal(-0.3, 1.85, 0.6, 0.9));
+
+scene.add(toilet);
+
+// Пол
+const floor = new THREE.Mesh(
+  new THREE.CircleGeometry(6, 64),
+  new THREE.MeshStandardMaterial({ color: 0x120024, roughness: 0.8 })
+);
+floor.rotation.x = -Math.PI / 2;
+floor.position.y = -0.05;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// Анимация вращения
+const clock = new THREE.Clock();
+function animate() {
+  const t = clock.getElapsedTime();
+  toilet.rotation.y = Math.sin(t * 0.3) * 0.15;
+  crystalMat.emissiveIntensity = 1.2 + Math.sin(t * 2) * 0.3;
+  controls.update();
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
 }
+animate();
 
-function loop() {
-  ctx.clearRect(0, 0, 600, 600);
-  ctx.fillStyle = '#0b0b1a';
-  ctx.fillRect(0, 0, 600, 600);
-
-  drawToilet();
-
-  // Самолётик летит по дуге и уходит за горизонт
-  const progress = (t % 300) / 300; // 0..1
-  const x = 300 + Math.sin(progress * Math.PI) * 200;
-  const y = 400 - progress * 350;
-  const scale = 1 - progress * 0.7;
-  const angle = -0.3 + progress * 0.6;
-  drawPlane(x, y, scale, angle);
-
-  // Озерцо на дне
-  ctx.fillStyle = 'rgba(0, 80, 255, 0.4)';
-  ctx.beginPath();
-  ctx.ellipse(300, 500, 70, 18, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  t += 1;
-  requestAnimationFrame(loop);
-}
-loop();
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
 </script>
 </body>
 </html>
