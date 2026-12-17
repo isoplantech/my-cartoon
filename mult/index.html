@@ -1,6 +1,149 @@
-// ---------- Человек (скелет через шарниры) ----------
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Унитаз 3D — человек подходит и садится</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1a1a2e; font-family: sans-serif; }
+  #hint {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+    color: #ffffffcc; font-size: 13px; background: #00000066;
+    padding: 6px 12px; border-radius: 999px; user-select: none; z-index: 2;
+  }
+</style>
+</head>
+<body>
+<div id="hint">Клик/тап — перезапустить · мышь — вращать камеру</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ---------- Сцена ----------
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a1a2e);
+
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 100);
+camera.position.set(4.0, 3.0, 6.0);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.target.set(0, 1.0, 0.2);
+
+// ---------- Свет ----------
+scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+
+const keyLight = new THREE.DirectionalLight(0xffffff, 2.4);
+keyLight.position.set(5, 8, 4);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(1024, 1024);
+scene.add(keyLight);
+
+const fillLight = new THREE.DirectionalLight(0xcfe8ff, 1.0);
+fillLight.position.set(-4, 3, -3);
+scene.add(fillLight);
+
+// ---------- Материалы ----------
+const ceramic = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.18, metalness: 0.05 });
+const waterMat = new THREE.MeshStandardMaterial({ color: 0x9fd8ff, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.75 });
+const skinMat = new THREE.MeshStandardMaterial({ color: 0xe0b090, roughness: 0.6 });
+const clothMat = new THREE.MeshStandardMaterial({ color: 0x3a4a8a, roughness: 0.7 });
+const shoeMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.8 });
+const hairMat = new THREE.MeshStandardMaterial({ color: 0x2a1a1a, roughness: 0.8 });
+
+// ---------- Унитаз ----------
+const toilet = new THREE.Group();
+
+const bowlPoints = [
+  new THREE.Vector2(0.00, 0.00),
+  new THREE.Vector2(0.42, 0.00),
+  new THREE.Vector2(0.50, 0.25),
+  new THREE.Vector2(0.58, 0.55),
+  new THREE.Vector2(0.62, 0.85),
+  new THREE.Vector2(0.58, 0.92),
+  new THREE.Vector2(0.50, 0.92),
+  new THREE.Vector2(0.45, 0.80),
+  new THREE.Vector2(0.30, 0.45),
+  new THREE.Vector2(0.20, 0.20),
+  new THREE.Vector2(0.00, 0.20)
+];
+const bowl = new THREE.Mesh(new THREE.LatheGeometry(bowlPoints, 48), ceramic);
+bowl.scale.set(1, 1, 1.25);
+bowl.castShadow = true; bowl.receiveShadow = true;
+toilet.add(bowl);
+
+const water = new THREE.Mesh(new THREE.CircleGeometry(0.33, 32), waterMat);
+water.rotation.x = -Math.PI / 2;
+water.position.set(0, 0.30, 0.1);
+water.scale.set(1, 1.25, 1);
+toilet.add(water);
+
+const base = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.44, 0.55, 32), ceramic);
+base.position.set(0, 0.27, 0);
+base.castShadow = true; base.receiveShadow = true;
+toilet.add(base);
+
+const tank = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.95, 0.45), ceramic);
+tank.position.set(0, 1.35, -0.68);
+tank.castShadow = true; tank.receiveShadow = true;
+toilet.add(tank);
+
+const tankLid = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.09, 0.52), ceramic);
+tankLid.position.set(0, 1.86, -0.68);
+tankLid.castShadow = true;
+toilet.add(tankLid);
+
+const button = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.06, 0.06, 0.03, 20),
+  new THREE.MeshStandardMaterial({ color: 0xd0d0d0, metalness: 0.8, roughness: 0.2 })
+);
+button.position.set(0, 1.91, -0.68);
+toilet.add(button);
+
+const seat = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.08, 20, 64), ceramic);
+seat.rotation.x = Math.PI / 2;
+seat.scale.set(1, 1, 1.28);
+seat.position.set(0, 1.00, 0.10);
+seat.castShadow = true; seat.receiveShadow = true;
+toilet.add(seat);
+
+const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.045, 64), ceramic);
+lid.scale.set(1, 1.28, 1);
+lid.position.set(0, 1.56, -0.50);
+lid.rotation.x = -Math.PI / 2.3;
+lid.castShadow = true;
+toilet.add(lid);
+
+scene.add(toilet);
+
+// ---------- Пол ----------
+const floor = new THREE.Mesh(
+  new THREE.CircleGeometry(5, 64),
+  new THREE.MeshStandardMaterial({ color: 0x2a2a44, roughness: 0.85 })
+);
+floor.rotation.x = -Math.PI / 2;
+floor.position.y = -0.01;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// ---------- Человек ----------
 const person = new THREE.Group();
-const hip = new THREE.Group(); // точка таза
+const hip = new THREE.Group();
 person.add(hip);
 
 const THIGH_LEN = 0.52;
@@ -10,7 +153,7 @@ const FOOT_H = 0.12;
 function makeLeg(x) {
   const leg = new THREE.Group();
 
-  // Бедро
+  // Бедро (вниз от таза)
   const thigh = new THREE.Mesh(
     new THREE.CapsuleGeometry(0.15, THIGH_LEN - 0.15, 6, 12),
     clothMat
@@ -19,7 +162,7 @@ function makeLeg(x) {
   thigh.castShadow = true;
   leg.add(thigh);
 
-  // Колено (шарнир)
+  // Колено
   const shin = new THREE.Group();
   shin.position.y = -THIGH_LEN;
 
@@ -31,16 +174,18 @@ function makeLeg(x) {
   shinMesh.castShadow = true;
   shin.add(shinMesh);
 
-  // Ступня (шарнир в голеностопе)
+  // Ступня
   const foot = new THREE.Group();
   foot.position.y = -SHIN_LEN;
+
   const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.20, FOOT_H, 0.38), shoeMat);
   shoe.position.set(0, -FOOT_H / 2, 0.10);
   shoe.castShadow = true;
   foot.add(shoe);
-  shin.add(foot);
 
+  shin.add(foot);
   leg.add(shin);
+
   leg.position.set(x, 0, 0);
   leg.userData.shin = shin;
   leg.userData.foot = foot;
@@ -51,41 +196,60 @@ const legL = makeLeg(-0.18);
 const legR = makeLeg(0.18);
 hip.add(legL, legR);
 
-// Торс, голова, волосы, руки — как было
+// Торс
 const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.30, 0.55, 8, 16), clothMat);
-torso.position.y = 0.62; torso.castShadow = true; hip.add(torso);
+torso.position.y = 0.62;
+torso.castShadow = true;
+hip.add(torso);
 
+// Голова
 const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 24, 18), skinMat);
-head.position.y = 1.32; head.castShadow = true; hip.add(head);
+head.position.y = 1.32;
+head.castShadow = true;
+hip.add(head);
 
+// Волосы
 const hair = new THREE.Mesh(
   new THREE.SphereGeometry(0.23, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.55),
   hairMat
 );
-hair.position.y = 1.35; hip.add(hair);
+hair.position.y = 1.35;
+hip.add(hair);
 
+// Руки
 function makeArm(x) {
   const arm = new THREE.Group();
+
   const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.38, 6, 12), clothMat);
-  upper.position.y = -0.24; upper.castShadow = true; arm.add(upper);
-  const fore = new THREE.Group(); fore.position.y = -0.46;
+  upper.position.y = -0.24;
+  upper.castShadow = true;
+  arm.add(upper);
+
+  const fore = new THREE.Group();
+  fore.position.y = -0.46;
+
   const foreMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.36, 6, 12), skinMat);
-  foreMesh.position.y = -0.20; foreMesh.castShadow = true; fore.add(foreMesh);
+  foreMesh.position.y = -0.20;
+  foreMesh.castShadow = true;
+  fore.add(foreMesh);
+
   arm.add(fore);
   arm.position.set(x, 1.02, 0);
   arm.userData.fore = fore;
   return arm;
 }
+
 const armL = makeArm(-0.40);
 const armR = makeArm(0.40);
 hip.add(armL, armR);
 
 // ---------- Позиции ----------
-const STAND_Y = THIGH_LEN + SHIN_LEN + FOOT_H; // ступни на полу
-const SIT_Y   = 1.02;                          // верх сиденья
+const STAND_Y = THIGH_LEN + SHIN_LEN + FOOT_H;
+const SIT_Y = 1.02;
+
 const START_POS = new THREE.Vector3(2.6, STAND_Y, 0.6);
-const FRONT_POS = new THREE.Vector3(0,   STAND_Y, 1.15);
-const SIT_POS   = new THREE.Vector3(0,   SIT_Y,   0.42); // таз на передней части сиденья
+const FRONT_POS = new THREE.Vector3(0, STAND_Y, 1.15);
+const SIT_POS   = new THREE.Vector3(0, SIT_Y, 0.42);
 
 person.position.copy(START_POS);
 person.rotation.y = -Math.PI / 2;
@@ -96,12 +260,15 @@ const DURATION = 11.0;
 const clock = new THREE.Clock();
 let t0 = 0;
 const resetAnim = () => { t0 = clock.getElapsedTime(); };
-const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+const ease = t => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 
 function updatePerson(time) {
   const t = ((time - t0) % DURATION) / DURATION;
 
-  let pos = new THREE.Vector3(), yaw = -Math.PI / 2, sitting = 0, walking = 0;
+  let pos = new THREE.Vector3();
+  let yaw = -Math.PI / 2;
+  let sitting = 0;
+  let walking = 0;
 
   if (t < 0.35) {
     const k = ease(t / 0.35);
@@ -131,7 +298,7 @@ function updatePerson(time) {
   person.position.copy(pos);
   person.rotation.y = yaw;
 
-  // Ходьба: фаза
+  // Фаза ходьбы
   const phase = time * 6.5;
   const amp = walking;
   const swingL = Math.sin(phase) * 0.55 * amp;
@@ -139,21 +306,25 @@ function updatePerson(time) {
   const kneeL = Math.max(0, -Math.sin(phase)) * 0.9 * amp;
   const kneeR = Math.max(0, -Math.sin(phase + Math.PI)) * 0.9 * amp;
 
-  // Посадка: бедро вперёд, голень вниз (компенсация)
+  // ПОСАДКА: бедро вперёд (-90°), колено сгибается обратно (+90° к вертикали)
+  // Важно: знак +, чтобы голень шла вниз, а не вперёд
   const sitThigh = -Math.PI / 2 * sitting;
   const sitKnee  =  Math.PI / 2 * sitting;
 
   legL.rotation.x = sitThigh + swingL;
   legR.rotation.x = sitThigh + swingR;
+
   legL.userData.shin.rotation.x = sitKnee + kneeL;
   legR.userData.shin.rotation.x = sitKnee + kneeR;
 
-  // Ступни остаются горизонтально
+  // Ступня: компенсируем, чтобы оставалась параллельно полу
   legL.userData.foot.rotation.x = -sitKnee - kneeL * 0.5;
   legR.userData.foot.rotation.x = -sitKnee - kneeR * 0.5;
 
-  // Торс и руки
+  // Торс
   torso.rotation.x = sitting * 0.14;
+
+  // Руки
   const armSwingL = -Math.sin(phase) * 0.45 * amp;
   const armSwingR = -Math.sin(phase + Math.PI) * 0.45 * amp;
   armL.rotation.x = armSwingL - sitting * 0.55;
@@ -173,4 +344,14 @@ function animate() {
   requestAnimationFrame(animate);
 }
 animate();
+
 renderer.domElement.addEventListener('pointerdown', resetAnim);
+
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
