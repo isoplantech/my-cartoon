@@ -19,7 +19,7 @@
 <body>
 <div id="hint">тап — звук вкл/выкл · тап во время — сначала</div>
 <script>
-// ============ «НАЙДИ СВОЙ STINKY QR» — оживлённый 2D-мультик ============
+// ============ «НАЙДИ СВОЙ STINKY QR» ============
 const W = 1280, H = 720;
 const cv = document.createElement('canvas');
 document.body.appendChild(cv);
@@ -34,7 +34,6 @@ function fit() {
 fit();
 addEventListener('resize', fit);
 
-// ---------- помощники ----------
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const lerp  = (a, b, t) => a + (b - a) * t;
 const ease  = t => t < 0.5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2) / 2;
@@ -55,7 +54,6 @@ function rr(x, y, w, h, r) {
   g.closePath();
 }
 
-// ---------- фон-бумага ----------
 function paper(tint, t = 0) {
   const base = tint || '#e8dcc4';
   g.fillStyle = base;
@@ -78,8 +76,7 @@ function paper(tint, t = 0) {
   g.fillRect(0, 0, W, H);
 }
 
-// ---------- персонаж ----------
-function drawMan(x, y, s, mood, t, look = 0) {
+function drawMan(x, y, s, mood, t, look = 0, sniff = 0) {
   g.save();
   g.translate(x, y + Math.sin(t * 1.6) * 2);
   g.scale(s, s);
@@ -113,6 +110,12 @@ function drawMan(x, y, s, mood, t, look = 0) {
   g.beginPath(); g.moveTo(-30, -22 + arm); g.lineTo(-52, 26); g.lineTo(-30, 44); g.stroke();
   g.beginPath(); g.moveTo(30, -22 - arm); g.lineTo(56, 20); g.lineTo(30, 44); g.stroke();
 
+  // голова с наклоном при «нюхе»
+  g.save();
+  g.translate(0, -62);
+  g.rotate(sniff * 0.25);
+  g.translate(0, 62);
+
   g.fillStyle = '#e6b98f';
   g.beginPath(); g.arc(0, -62, 26, 0, 7); g.fill();
 
@@ -130,6 +133,12 @@ function drawMan(x, y, s, mood, t, look = 0) {
     g.beginPath(); g.moveTo(6, -64); g.lineTo(12, -64); g.stroke();
   }
 
+  // нос (вдох)
+  g.fillStyle = '#d8a57a';
+  g.beginPath();
+  g.ellipse(0, -58, 4 + sniff * 2, 6 + sniff * 3, 0, 0, 7);
+  g.fill();
+
   g.strokeStyle = '#2a2018';
   g.lineWidth = 3;
   g.beginPath();
@@ -138,9 +147,9 @@ function drawMan(x, y, s, mood, t, look = 0) {
   g.stroke();
 
   g.restore();
+  g.restore();
 }
 
-// ---------- диван ----------
 function drawCouch(x, y, s) {
   g.save();
   g.translate(x, y);
@@ -163,11 +172,9 @@ function drawCouch(x, y, s) {
 
   g.fillStyle = 'rgba(255,255,255,0.06)';
   rr(-240, -170, 480, 30, 14); g.fill();
-
   g.restore();
 }
 
-// ---------- тетрадь ----------
 function drawNotebook(x, y, s, flip) {
   g.save();
   g.translate(x, y);
@@ -201,7 +208,6 @@ function drawNotebook(x, y, s, flip) {
   g.restore();
 }
 
-// ---------- QR-код ----------
 const QR = (() => {
   const N = 21, m = [];
   for (let y = 0; y < N; y++) {
@@ -241,7 +247,6 @@ function drawQR(x, y, size, glow) {
         g.fillRect(x + xx * cell, y + yy * cell, cell + 0.5, cell + 0.5);
 }
 
-// ---------- субтитры ----------
 function subtitle(text, alpha) {
   if (alpha <= 0.01) return;
   g.save();
@@ -271,11 +276,9 @@ function subtitle(text, alpha) {
     g.strokeText(ln, W / 2, y);
     g.fillText(ln, W / 2, y);
   });
-
   g.restore();
 }
 
-// ---------- дождь ----------
 function rain(count, t) {
   g.save();
   g.strokeStyle = 'rgba(180,200,230,0.35)';
@@ -292,7 +295,6 @@ function rain(count, t) {
   g.restore();
 }
 
-// ---------- КАМЕРА С ГОЛОВОКРУЖЕНИЕМ ----------
 function camera(t, dur) {
   const z = 1 + 0.04 * ease(t / dur) + 0.04 * Math.sin(t * 2.6);
   const dx = Math.sin(t * 0.4) * 6 + Math.sin(t * 4.1) * 3;
@@ -307,7 +309,6 @@ function camera(t, dur) {
 }
 function endCamera() { g.restore(); }
 
-// ---------- СПИРАЛЬНАЯ ВУАЛЬ ----------
 function dizzyOverlay(t, amount) {
   if (amount <= 0.01) return;
   g.save();
@@ -330,7 +331,6 @@ function dizzyOverlay(t, amount) {
   g.restore();
 }
 
-// ---------- ТУННЕЛЬ ----------
 function tunnel(t, amount) {
   if (amount <= 0.01) return;
   g.save();
@@ -410,7 +410,6 @@ const SCENES = [
       g.lineWidth = 10;
       g.lineCap = 'round';
       g.beginPath(); g.moveTo(-40, 30); g.lineTo(30 + sway, 10); g.stroke();
-
       g.restore();
 
       g.fillStyle = '#e6b98f';
@@ -539,16 +538,25 @@ const SCENES = [
     }
   },
   {
-    name: 'Расследование', dur: 25,
+    name: 'Расследование', dur: 30,
     lines: [
       'Проверил всё: кожу, волосы, дыхание, ногти, подошвы обуви.',
       'Разобрался с одеждой, бельём, обувью. Ничего.',
       'И вот однажды, рассматривая своё единственное бельё…',
       '…я заметил маленькое грязное пятнышко.',
+      'Поднёс к лицу. Вдохнул. Не пахнет.',
+      'Присмотрелся — и понял: это не грязь. Это QR-код.',
     ],
     draw: (t, k, dur) => {
       camera(t, dur);
       paper('#e0d2b8', t);
+
+      // ---- фазы сцены ----
+      // 0.00–0.35: панели расследования
+      // 0.35–0.55: находим пятно, зум
+      // 0.55–0.75: нюхает
+      // 0.75–0.90: не пахнет, присматривается
+      // 0.90–1.00: QR проявляется
 
       const panels = [
         ['кожа', () => {
@@ -570,7 +578,7 @@ const SCENES = [
         }],
       ];
 
-      const ph = clamp(k * 3, 0, 3);
+      const ph = clamp(k * 3 / 0.35, 0, 3);
       panels.forEach((p, i) => {
         const shown = ph > i + 0.15;
         g.save();
@@ -591,7 +599,8 @@ const SCENES = [
         g.restore();
       });
 
-      const zoom = clamp((k - 0.72) / 0.28, 0, 1);
+      // ---- зум на бельё/пятно ----
+      const zoom = clamp((k - 0.35) / 0.35, 0, 1);
       const s = lerp(1, 5, ease(zoom));
 
       g.save();
@@ -602,10 +611,60 @@ const SCENES = [
       g.fillStyle = '#f4f4f4';
       rr(W/2 - 130, H - 190, 260, 130, 40); g.fill();
 
-      const spot = 4 + Math.sin(t * 2) * 1.2;
-      g.fillStyle = '#8a7a5a';
-      g.beginPath(); g.arc(W/2 + 30, H - 130, spot, 0, 7); g.fill();
+      // пятно / QR
+      const isQR = k > 0.88;
+      if (isQR) {
+        drawQR(W/2 + 30 - 16, H - 130 - 16, 32, 0.8);
+      } else {
+        const spot = 4 + Math.sin(t * 2) * 1.2;
+        g.fillStyle = '#8a7a5a';
+        g.beginPath(); g.arc(W/2 + 30, H - 130, spot, 0, 7); g.fill();
+      }
       g.restore();
+
+      // ---- персонаж: нюхает ----
+      if (k > 0.5 && k < 0.9) {
+        const sniffPhase = (k - 0.5) / 0.4;
+        const sniff = Math.sin(sniffPhase * Math.PI * 3) * 0.5 + 0.5;
+        const look = Math.sin(t * 2) * 0.2;
+
+        g.save();
+        g.globalAlpha = clamp((k - 0.5) * 6, 0, 1);
+        drawMan(W/2, H - 220, 0.9, 0, t, look, sniff);
+
+        // нос «втягивает» воздух — линии
+        if (sniff > 0.4) {
+          g.strokeStyle = 'rgba(90,70,50,0.5)';
+          g.lineWidth = 2;
+          for (let i = 0; i < 3; i++) {
+            const rr2 = 14 + i * 6 + sniff * 6;
+            g.beginPath();
+            g.arc(W/2, H - 220 - 58 * 0.9, rr2, -0.6, 0.6);
+            g.stroke();
+          }
+        }
+        g.restore();
+      }
+
+      // ---- подпись «не пахнет» ----
+      if (k > 0.72 && k < 0.88) {
+        g.save();
+        g.globalAlpha = clamp((k - 0.72) * 12, 0, 1) * clamp((0.88 - k) * 12, 0, 1);
+        g.fillStyle = '#4a382a';
+        g.font = 'italic 34px Georgia';
+        g.textAlign = 'center';
+        g.fillText('не пахнет…', W/2, H - 330);
+        g.restore();
+      }
+
+      // ---- финальное «присмотрелся» ----
+      if (k > 0.88) {
+        const a = clamp((k - 0.88) * 8, 0, 1);
+        g.fillStyle = `rgba(0,0,0,${0.25 * a})`;
+        g.fillRect(0, 0, W, H);
+        dizzyOverlay(t, 0.8 * a);
+      }
+
       endCamera();
     }
   },
@@ -647,7 +706,6 @@ const SCENES = [
         g.moveTo(-60, scan - 20);
         g.lineTo(60, scan - 20);
         g.stroke();
-
         g.restore();
       }
 
@@ -722,7 +780,6 @@ const SCENES = [
   },
 ];
 
-// ---------- озвучка ----------
 let voiceOn = false, lastSpoken = -1;
 
 function speak(text) {
@@ -737,7 +794,6 @@ function speak(text) {
   speechSynthesis.speak(u);
 }
 
-// ---------- таймлайн ----------
 const TOTAL = SCENES.reduce((s, p) => s + p.dur, 0);
 let started = false;
 let startTs = 0;
@@ -825,7 +881,6 @@ function frame(now) {
 
 requestAnimationFrame(frame);
 
-// ---------- управление ----------
 addEventListener('pointerdown', () => {
   if (!started) {
     started = true;
