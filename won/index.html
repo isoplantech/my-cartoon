@@ -735,69 +735,6 @@ addEventListener('pointerdown', () => {
     lastSpoken = -1;
   }
 });
-// ====== ЗАПИСЬ ВИДЕО ======
-const recBtn = document.createElement('button');
-recBtn.textContent = '● ЗАПИСАТЬ ВИДЕО';
-Object.assign(recBtn.style, {
-  position: 'fixed', top: '12px', left: '12px', zIndex: 10,
-  padding: '10px 16px', background: '#c0392b', color: '#fff',
-  border: 'none', borderRadius: '8px', fontFamily: 'Georgia, serif',
-  fontSize: '14px', cursor: 'pointer', boxShadow: '0 0 12px #000'
-});
-document.body.appendChild(recBtn);
-
-let recorder = null, chunks = [];
-
-recBtn.addEventListener('click', () => {
-  if (recorder && recorder.state === 'recording') return;
-  chunks = [];
-
-  // запускаем сценарий с самого начала
-  started = true;
-  voiceOn = false; // голос не пишется в canvas-поток
-  startTs = performance.now();
-  lastSpoken = -1;
-
-  const stream = cv.captureStream(30); // 30 fps
-  const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
-    ? 'video/webm;codecs=vp9'
-    : 'video/webm';
-
-  recorder = new MediaRecorder(stream, {
-    mimeType: mime,
-    videoBitsPerSecond: 8_000_000
-  });
-
-  recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-
-  recorder.onstop = () => {
-    const blob = new Blob(chunks, { type: mime });
-    const url = URL.createObjectURL(blob);
-
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'stinky_qr.mp4'.replace('.mp4', '.webm');
-    a.textContent = '⬇ Скачать видео';
-    a.style.cssText = `
-      position:fixed; top:12px; right:12px; z-index:10;
-      background:#2ecc71; color:#000; padding:10px 16px;
-      border-radius:8px; font-family:Georgia, serif; font-size:14px;
-      text-decoration:none; font-weight:bold;
-    `;
-    document.body.appendChild(a);
-
-    recBtn.textContent = '● ЗАПИСАТЬ ВИДЕО';
-  };
-
-  recorder.start();
-  recBtn.textContent = '⏺ ИДЁТ ЗАПИСЬ...';
-
-  // останавливаем после полной длительности ролика + запас 1 сек
-  const totalMs = (SCENES.reduce((s, p) => s + p.dur, 0) + 1) * 1000;
-  setTimeout(() => {
-    if (recorder && recorder.state === 'recording') recorder.stop();
-  }, totalMs);
-});
 </script>
 </body>
 </html>
